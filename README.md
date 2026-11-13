@@ -7,7 +7,11 @@
 ## Requisitos
 
 - Node 22 (ver `.nvmrc`) y pnpm (se activa con `corepack enable pnpm`; la versión está fijada en `package.json`).
-- Docker con `docker compose` (Postgres+PostGIS, Redis y Mailpit). En WSL: activa la integración WSL de Docker Desktop o instala docker-ce.
+- Sin Docker: PostgreSQL 16 o superior con PostGIS, Redis 7 o superior, nginx y Java 17 o superior (para ElasticMQ). En Debian, Ubuntu o WSL los instala `pnpm poc:infra install` con apt, y descarga Mailpit y ElasticMQ en `.tools/`. En macOS: `brew install postgresql@17 postgis redis nginx openjdk mailpit`. La dockerización llega al final del proyecto ([MIGRACION §4](docs/MIGRACION.md#4-fases)).
+
+```bash
+pnpm poc:infra install
+```
 
 ## Puesta en marcha
 
@@ -19,16 +23,16 @@ pnpm install
 pnpm poc:up
 ```
 
-`poc:up` levanta Docker, genera `.env.local` con secretos aleatorios (solo la primera vez), aplica migraciones, carga los datos de prueba y arranca todas las apps:
+`poc:up` genera `.env.local` con secretos aleatorios (solo la primera vez), arranca la infraestructura local (`pnpm poc:infra start`: Postgres, Redis, Mailpit, ElasticMQ y el gateway, como procesos de tu usuario con los datos en `.data/`), aplica migraciones, carga los datos de prueba y arranca todas las apps:
 
 | App | URL | Notas |
 |---|---|---|
 | Panel del comercio | http://localhost:3001 | `owner@casapepe.test` / `poc1234` + código de `pnpm poc:totp` (también `staff@casapepe.test`, sin doble factor, y `owner@tascadeana.test`). Comercios nuevos: `/registro` |
 | Web QR | http://localhost:3000/t/{código} | Escanea un QR del panel |
-| API + Swagger | http://localhost:4000/docs | A través del gateway nginx (docker compose); la API escucha en el 4100. OpenAPI en `/docs/openapi.json` |
+| API + Swagger | http://localhost:4000/docs | A través del gateway nginx; la API escucha en el 4100. OpenAPI en `/docs/openapi.json` |
 | Mailpit | http://localhost:8025 | OTP y emails (a partir de P4) |
 | ElasticMQ (SQS) | http://localhost:9325 | Colas SQS en local; se usan con `QUEUE_DRIVER=sqs` (ADR-026) |
-| Jaeger (opcional) | http://localhost:16686 | Trazas con `TELEMETRY=on` y `docker compose --profile observability up -d` (ADR-027) |
+| Jaeger (opcional) | http://localhost:16686 | Trazas con `TELEMETRY=on` y `pnpm poc:infra start --observability` (ADR-027) |
 
 ### Probar un pago (P2)
 
@@ -60,23 +64,22 @@ Por el túnel (`pnpm poc:tunnel`) el móvil se actualiza cada ~3 s en lugar de a
 pnpm poc:up --tunnel
 ```
 
-Arranca un túnel HTTPS de Cloudflare (contenedor `tunnel` de `docker-compose.yml`, perfil `tunnel`) y pone su URL `https://xxxx.trycloudflare.com` en `WEB_QR_BASE_URL`. Los QR del panel apuntan entonces a esa URL: escanéalos desde la pantalla con el móvil, en wifi o con datos. Solo se expone la web QR (puerto 3000); la API y el panel siguen siendo locales. **Cualquiera con la URL puede abrir la web QR mientras el túnel esté activo.**
+Arranca un túnel HTTPS de Cloudflare (`cloudflared`, que se descarga en `.tools/` la primera vez; en macOS, `brew install cloudflared`) y pone su URL `https://xxxx.trycloudflare.com` en `WEB_QR_BASE_URL`. Los QR del panel apuntan entonces a esa URL: escanéalos desde la pantalla con el móvil, en wifi o con datos. Solo se expone la web QR (puerto 3000); la API y el panel siguen siendo locales. **Cualquiera con la URL puede abrir la web QR mientras el túnel esté activo.**
 
 - Con la app ya arrancada: `pnpm poc:tunnel`. No hace falta reiniciar: en desarrollo la API relee `WEB_QR_BASE_URL` de `.env.local` y la web QR acepta cualquier `*.trycloudflare.com`.
 - Volver a local: `pnpm poc:tunnel --stop`.
-- **La URL cambia si el contenedor del túnel se reinicia** (p. ej. al reiniciar el PC). Si los QR dejan de abrir en el móvil, vuelve a ejecutar `pnpm poc:tunnel`: recoge la URL nueva. No hace falta regenerar los QR.
+- **La URL cambia si el túnel se reinicia** (p. ej. al reiniciar el PC, que lo para). Si los QR dejan de abrir en el móvil, vuelve a ejecutar `pnpm poc:tunnel`: recoge la URL nueva. No hace falta regenerar los QR.
 
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm dev` | Arranca API (:4100, detrás del gateway del :4000), web QR (:3000) y panel (:3001) en modo desarrollo. El gateway lo levanta `docker compose up -d` |
+| `pnpm dev` | Arranca API (:4100, detrás del gateway del :4000), web QR (:3000) y panel (:3001) en modo desarrollo. El gateway y el resto de la infraestructura los levanta `pnpm poc:infra start` |
 | `pnpm lint` · `pnpm typecheck` · `pnpm build` | Calidad y build de todo el monorepo (Turborepo) |
 | `pnpm test` | Todos los tests (Vitest): unitarios + integración. La integración necesita Postgres y Redis arrancados |
-| `pnpm test:unit` · `pnpm test:integration` | Solo unitarios (sin Docker, cacheados por Turbo) · solo integración de la API |
+| `pnpm test:unit` · `pnpm test:integration` | Solo unitarios (sin infraestructura, cacheados por Turbo) · solo integración de la API (con `pnpm poc:infra start`) |
 | `pnpm format` · `pnpm format:check` | Formatea con Prettier · comprueba el formato sin escribir |
 
-Git hooks (Husky, se instalan con `pnpm install`): el `pre-commit` pasa ESLint y Prettier sobre los ficheros preparados (lint-staged) y el `pre-push` ejecuta `lint`, `typecheck` y `test:unit`. Si el hook no encuentra `pnpm` (p. ej. al hacer commit desde un IDE), añade tu `PATH` en `~/.config/husky/init.sh`.
 | `pnpm db:generate` | Genera una migración SQL a partir de cambios en `apps/api/src/db/schema` |
 | `pnpm db:migrate` | Aplica las migraciones |
 | `pnpm db:seed` | **Borra** y recrea los datos de prueba |
@@ -84,8 +87,11 @@ Git hooks (Husky, se instalan con `pnpm install`): el `pre-commit` pasa ESLint y
 | `pnpm poc:keys [--force]` | Genera `.env.local` desde `.env.example` |
 | `pnpm poc:tunnel [--stop]` | Túnel HTTPS para abrir la web QR desde el móvil |
 | `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4100/4108/4109 |
+| `pnpm poc:infra install` · `start [--observability]` · `stop` · `status` | Infraestructura local sin Docker: instala lo que falte, la arranca (Jaeger con el flag), la para o muestra su estado |
 | `pnpm poc:totp` | Código actual del doble factor de los OWNER de prueba (ADR-025) |
 | `pnpm e2e` | Recorrido completo en navegador (Playwright). **Recarga los datos de prueba.** La primera vez: `pnpm --filter @comercechat/e2e e2e:install` |
+
+Git hooks (Husky, se instalan con `pnpm install`): el `pre-commit` pasa ESLint y Prettier sobre los ficheros preparados (lint-staged) y el `pre-push` ejecuta `lint`, `typecheck` y `test:unit`. Si el hook no encuentra `pnpm` (p. ej. al hacer commit desde un IDE), añade tu `PATH` en `~/.config/husky/init.sh`.
 
 ## Estructura
 
@@ -103,4 +109,4 @@ services/fake-pos      software de caja simulado como servicio aparte (:4109)
 
 Documentación de diseño en [`docs/`](docs): [SPEC](docs/SPEC.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [ROADMAP](docs/ROADMAP.md) · [DEMO](docs/DEMO.md) · [STRIDE](docs/STRIDE.md) · [MIGRACION](docs/MIGRACION.md).
 
-**Migración a microservicios en curso** ([ADR-029](docs/DECISIONS.md#adr-029), [ADR-030](docs/DECISIONS.md#adr-030)): el backend se parte en servicios dentro de `services/`, desplegables en Kubernetes local con k3d detrás de un gateway nginx. Mientras dura, los comandos y la estructura de arriba siguen valiendo; el plan y su avance están en [docs/MIGRACION.md](docs/MIGRACION.md).
+**Migración a microservicios en curso** ([ADR-029](docs/DECISIONS.md#adr-029), [ADR-030](docs/DECISIONS.md#adr-030)): el backend se parte en servicios dentro de `services/`, detrás de un gateway nginx. La dockerización y el despliegue en Kubernetes (k3d) quedan para el final del proyecto. Mientras dura, los comandos y la estructura de arriba siguen valiendo; el plan y su avance están en [docs/MIGRACION.md](docs/MIGRACION.md).

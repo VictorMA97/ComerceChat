@@ -17,7 +17,7 @@
 | Fase | Entregables técnicos | Criterio técnico de salida |
 |---|---|---|
 | **Semanas 1–4** · PoC local (ADR-017) | Hitos **P1–P4** (§2): monorepo, simuladores de PSP y de caja, web QR, dividir cuenta, puntos, cupones, panel básico | Criterios 1–5 de [SPEC §3.3](SPEC.md#poc) ✅ |
-| **0–3 meses** · MVP base | Hitos **M0, MS y M1**: despliegue en Kubernetes local (k3d, ADR-030), CI completa, migración a microservicios (ADR-029), PSP real (D-01), web QR con importe manual, panel mínimo | Un pago en el modo en vivo del PSP se liquida con la comisión de plataforma descontada y la conciliación cuadra; D-01 y D-02 cerradas |
+| **0–3 meses** · MVP base | Hitos **M0, MS y M1**: CI completa, migración a microservicios (ADR-029), PSP real (D-01), web QR con importe manual, panel mínimo | Un pago en el modo en vivo del PSP se liquida con la comisión de plataforma descontada y la conciliación cuadra; D-01 y D-02 cerradas |
 | **3–6 meses** · MVP completo | Hitos **M2–M5**: integración con el software de caja, dividir cuenta y propinas, puntos y cupones, CRM y analítica, endurecimiento y pentest | Pentest sin hallazgos críticos abiertos; NFR-01 y NFR-04 cumplidos; 2 semanas en producción sin incidentes de severidad 1 |
 | **6–12 meses** · Ampliación | **App nativa** (Expo); campañas por WhatsApp; **2.ª integración** con software de caja; **Tap to Pay**; **carta multiidioma + Alipay+/WeChat Pay vía PSP** (ADR-014); App Clip / Instant App (evaluar); segundo PSP preparado | Segundo PSP y segunda caja funcionando detrás de `PaymentProvider` y `PosConnector` sin cambios en el dominio; app publicada en las tiendas |
 | **12–24 meses** · Escala | **Coalición de puntos** (tras opinión legal, ADR-005); descubrimiento "Cerca"; motor de campañas; soporte multi-ciudad; almacén de datos (BigQuery o ClickHouse); despliegue blue/green | Despliegue blue/green en producción; la analítica se sirve desde el almacén de datos sin consultas a la BD principal |
@@ -29,7 +29,7 @@
 Alcance en [SPEC §3.3](SPEC.md#poc) y arquitectura en [ARCHITECTURE §16](ARCHITECTURE.md#poc-local). La PoC no depende de proveedores externos: el PSP, el software de caja y el envío de códigos se simulan (ADR-018).
 
 ### P1: base local (semana 1) · ✅ completado el 17-oct-2026
-- Monorepo (pnpm + Turborepo), docker compose (Postgres+PostGIS, Redis, Mailpit), `pnpm poc:up`.
+- Monorepo (pnpm + Turborepo), docker compose (Postgres+PostGIS, Redis, Mailpit), `pnpm poc:up` (desde el 13-nov-2026, sin Docker: `pnpm poc:infra`).
 - Cerrar **D-06** (ORM) → Drizzle, [ADR-019](DECISIONS.md#adr-019). Primeras migraciones: `merchants`, `merchant_users`, `merchant_locations`, `tables`, `qr_codes`, `users`, `user_consents`, `audit_logs`, `outbox_events`.
 - NestJS base con OpenAPI/Swagger, autenticación local de comercio (`AuthProvider` local), módulos `merchants`, `venues` y `qr`.
 - Script de datos de prueba (§16.4 de ARCHITECTURE).
@@ -77,7 +77,7 @@ Cada hito termina con una demostración en staging y una lista de requisitos de 
 
 <a id="m0"></a>
 ### M0: de la PoC a un entorno desplegado (semanas 1–2 tras la PoC)
-- ~~Terraform para staging en AWS, despliegue en ECS.~~ *Sustituido por [ADR-030](DECISIONS.md#adr-030): el despliegue es en Kubernetes local (k3d) y llega con la fase F7 del hito [MS](#ms). La nube queda en [D-07](DECISIONS.md#d-07).*
+- ~~Terraform para staging en AWS, despliegue en ECS.~~ *Sustituido por [ADR-030](DECISIONS.md#adr-030): el despliegue es en Kubernetes local (k3d) y llega con la fase final del proyecto, después del hito [MS](#ms). La nube queda en [D-07](DECISIONS.md#d-07).*
 - CI completa (Semgrep, gitleaks, Dependabot).
 - Doble factor para comercios, módulo `audit` completo, outbox → SQS.
 - Observabilidad mínima (Sentry + OpenTelemetry).
@@ -91,11 +91,11 @@ Cada hito termina con una demostración en staging y una lista de requisitos de 
   - ✅ OpenTelemetry: trazas de HTTP, Postgres, Redis y cada trabajo de cola, con redacción de tokens; Jaeger opcional en local ([ADR-027](DECISIONS.md#adr-027)).
   - ✅ Auditoría: solo inserción forzada en la base de datos (también `user_consents`), entradas ligadas al comercio y registro de actividad para el OWNER ([ADR-028](DECISIONS.md#adr-028)). El visor del backoffice (FR-ADM-05) sigue en M5.
   - ✅ Modelado de amenazas STRIDE del flujo de pago ([STRIDE.md](STRIDE.md)).
-  - ⏳ Pendiente: Sentry (requiere cuenta; se conectará a las trazas de OpenTelemetry) y prueba técnica de D-03. El despliegue en k3d llega con MS F7. ~~Terraform y despliegue en ECS (requiere cuenta de AWS)~~ *sustituido por [ADR-030](DECISIONS.md#adr-030) (12-nov-2026).*
+  - ⏳ Pendiente: Sentry (requiere cuenta; se conectará a las trazas de OpenTelemetry) y prueba técnica de D-03. El despliegue en k3d llega con la fase final del proyecto (después de MS). ~~Terraform y despliegue en ECS (requiere cuenta de AWS)~~ *sustituido por [ADR-030](DECISIONS.md#adr-030) (12-nov-2026).*
 
 <a id="ms"></a>
 ### MS: migración a microservicios (antes de M1)
-- **Motivo:** [ADR-029](DECISIONS.md#adr-029) (portfolio y base para experimentos DevOps) y [ADR-030](DECISIONS.md#adr-030) (Kubernetes local con k3d y nginx como gateway). Plan completo en [MIGRACION.md](MIGRACION.md).
+- **Motivo:** [ADR-029](DECISIONS.md#adr-029) (portfolio y base para experimentos DevOps) y [ADR-030](DECISIONS.md#adr-030) (nginx como gateway; Kubernetes local con k3d en la fase final del proyecto). Plan completo en [MIGRACION.md](MIGRACION.md).
 - **El trabajo funcional se para** mientras dura. No añade requisitos de SPEC: el comportamiento visible no cambia.
 - **Fases:**
   - F0 decisión y documentación;
@@ -104,10 +104,10 @@ Cada hito termina con una demostración en staging y una lista de requisitos de 
   - F3 simuladores;
   - F4 `realtime`, `audit` y `analytics`;
   - F5 `identity` y `merchant-venues`;
-  - F6 `loyalty` y `table-payments`;
-  - F7 Kubernetes local con k3d.
+  - F6 `loyalty` y `table-payments`.
+- La dockerización y Kubernetes local con k3d (antes F7) quedan para la [fase final](MIGRACION.md#fase-final) del proyecto (13-nov-2026).
 - **Al terminar cada fase:** `pnpm lint`, `typecheck`, `test:unit`, `test:integration` y `pnpm e2e` en verde, y los criterios 2–4 de [SPEC §3.3](SPEC.md#poc) (pagadores simultáneos, webhook ×10, 100 canjes paralelos).
-- **Hecho cuando:** `apps/api` ya no existe, `pnpm e2e` pasa contra el despliegue en k3d y se cumple la condición de «hecho» de M0 en k3d.
+- **Hecho cuando:** `apps/api` ya no existe, `pnpm e2e` pasa contra el gateway con todos los servicios arrancados en local y se cumple la condición de «hecho» de M0 en local. En k3d se comprueba en la fase final.
 - **Progreso:**
   - ✅ F0 (12-nov-2026): ADR-029, ADR-030 y D-07; documentación actualizada.
   - ✅ F3 (13-nov-2026): el PSP y el software de caja simulados como servicios aparte (`services/fake-psp`, `services/fake-pos`), con las primeras rutas internas entre servicios.

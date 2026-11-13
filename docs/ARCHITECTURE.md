@@ -2,7 +2,7 @@
 
 > **Estado:** v0.4 (12-nov-2026). Incluye la arquitectura de la PoC local ([§16](#poc-local)).
 >
-> **Migración en curso (hito MS):** la arquitectura objetivo pasa de monolito modular a microservicios dentro del monorepo ([ADR-029](DECISIONS.md#adr-029)), desplegados en Kubernetes local con k3d y nginx como gateway ([ADR-030](DECISIONS.md#adr-030)). Detalle y fases en [MIGRACION.md](MIGRACION.md). Hasta la fase F6, el código sigue en `apps/api` como se describe en §5, §13 y §16.
+> **Migración en curso (hito MS):** la arquitectura objetivo pasa de monolito modular a microservicios dentro del monorepo ([ADR-029](DECISIONS.md#adr-029)), con nginx como gateway; su despliegue en Kubernetes local con k3d es la última fase del proyecto ([ADR-030](DECISIONS.md#adr-030)). Detalle y fases en [MIGRACION.md](MIGRACION.md). Hasta la fase F6, el código sigue en `apps/api` como se describe en §5, §13 y §16.
 > **Documentos relacionados:**
 > - Requisitos en [SPEC.md](SPEC.md).
 > - Razones de cada elección en [DECISIONS.md](DECISIONS.md).
@@ -68,7 +68,7 @@
 | Cache / bloqueos / tiempo real | Redis (ElastiCache) | ADR-010 |
 | Colas | SQS + colas de error (DLQ); BullMQ en local | Webhooks y campañas asíncronos con reintentos |
 | Tiempo real | Server-Sent Events (web QR) y WebSocket (panel), con pub/sub de Redis | Estado compartido de la mesa |
-| Despliegue | Kubernetes local con k3d; manifiestos Kustomize (base + overlay `local`) | ADR-030 |
+| Despliegue | Kubernetes local con k3d; manifiestos Kustomize (base + overlay `local`). Última fase del proyecto; hasta entonces, procesos locales con `pnpm poc:infra` | ADR-030 |
 | Cloud | Sin elegir: proveedor, región en la UE (NFR-06), infraestructura como código y CDN/WAF | [D-07](DECISIONS.md#d-07) (antes ADR-011: AWS eu-south-2, Terraform, ECS Fargate) |
 | CDN / WAF | Cloudflare | Anti-bots, límites de peticiones, protección DDoS |
 | Autenticación | OTP por teléfono + passkeys + Apple/Google (usuarios); email + contraseña + doble factor obligatorio (comercios) | ADR-013; proveedor [D-03] |
@@ -99,7 +99,7 @@ comercechat/
 │  └─ config/              # eslint, tsconfig, prettier (de momento en la raíz)
 ├─ services/               # microservicios (hito MS, ADR-029): identity · merchant-venues · table-payments ·
 │                          #   loyalty · realtime · audit · analytics · fake-psp · fake-pos
-├─ deploy/                 # docker/ · gateway/ (nginx) · k8s/ (Kustomize) · k3d/ (ADR-030)
+├─ deploy/                 # gateway/ (nginx); docker/ · k8s/ · k3d/ en la fase final (ADR-030)
 ├─ e2e/                    # Playwright: recorrido completo en navegador (pnpm e2e)
 ├─ scripts/                # poc:up, poc:keys, poc:tunnel, poc:stop
 └─ docs/                   # SPEC · ARCHITECTURE · DECISIONS · ROADMAP · DEMO
@@ -381,8 +381,8 @@ outbox_events(id, aggregate, aggregate_id, type, payload JSONB, created_at, publ
 ## 14. Entornos, despliegue y operación
 
 - **Entornos:**
-  - `local`: docker-compose con Postgres+PostGIS, Redis, ElasticMQ (SQS, ADR-026), Mailpit y, opcional, Jaeger (ADR-027). S3 se simulará cuando haga falta.
-  - `k3d` (hito MS, [ADR-030](DECISIONS.md#adr-030)): Kubernetes local, con los simuladores y la infraestructura dentro del clúster. Es el entorno de despliegue del MVP.
+  - `local`: sin Docker. `pnpm poc:infra` instala y arranca, como procesos del usuario, Postgres+PostGIS (≥ 16), Redis (≥ 7), ElasticMQ (SQS, ADR-026), Mailpit, el gateway nginx y, opcional, Jaeger (ADR-027). S3 se simulará cuando haga falta. La CI usa Postgres 16 y Redis 7.
+  - `k3d` ([ADR-030](DECISIONS.md#adr-030), última fase del proyecto, después del hito MS): Kubernetes local, con los simuladores y la infraestructura dentro del clúster. Es el entorno de despliegue del MVP.
   - En la nube (staging y producción): pendiente de [D-07](DECISIONS.md#d-07).
 - ~~**Infraestructura como código:** Terraform con estado remoto en S3 y bloqueo en DynamoDB, y un workspace por entorno.~~ *Pendiente de D-07.*
 - **Despliegue:**
@@ -425,14 +425,16 @@ Alcance funcional en [SPEC.md §3.3](SPEC.md#poc). Decisiones en [DECISIONS.md �
  │  ├─ apps/web-qr          :3000  (+ /fake-psp/checkout)    │         (o https://<túnel> si se usa
  │  ├─ apps/merchant-panel  :3001  (+ /pos-simulator)        │          Stripe en modo de pruebas)
  │  ├─ apps/api (HTTP)      :4100  (/v1, /docs fuera de prod)│
- │  │   detrás del gateway nginx :4000 (docker compose, MS F2) │
+ │  │   detrás del gateway nginx :4000 (pnpm poc:infra, MS F2)  │
  │  ├─ services/fake-psp    :4108  (PSP simulado, MS F3)     │
  │  ├─ services/fake-pos    :4109  (caja simulada, MS F3)    │
  │  └─ apps/api (worker)           (BullMQ)                  │
  │                                                           │
- │ docker compose                                            │
- │  ├─ postgres:16 + postgis  :5432                          │
- │  ├─ redis:7                :6379                          │
+ │ pnpm poc:infra start (procesos locales, datos en .data/)  │
+ │  ├─ postgres ≥16 + postgis :5432                          │
+ │  ├─ redis ≥7               :6379                          │
+ │  ├─ elasticmq (SQS)        :9324 / :9325 (UI)             │
+ │  ├─ nginx (gateway)        :4000                          │
  │  └─ mailpit                :8025 (UI) / :1025 (SMTP)      │  ← OTP y justificantes por email
  └──────────────────────────────────────────────────────────┘
 ```
@@ -497,15 +499,15 @@ pnpm poc:up
 ```
 
 `pnpm poc:up` ejecuta en orden:
-1. `docker compose up -d`;
-2. `pnpm poc:keys` (si no existe `.env.local`);
+1. `pnpm poc:keys` (si no existe `.env.local`);
+2. `pnpm poc:infra start` (la primera vez hace falta `pnpm poc:infra install`);
 3. `pnpm db:migrate`;
 4. `pnpm db:seed`;
 5. `pnpm dev`.
 
 Al terminar imprime las URL y un QR en la terminal para abrir la web QR desde el móvil.
 
-**Acceso desde móviles:** `pnpm poc:tunnel` (o `pnpm poc:up --tunnel`) levanta un túnel rápido de Cloudflare (servicio `tunnel` de docker compose) y escribe su URL en `WEB_QR_BASE_URL`. Solo se expone la web QR: **el navegador del comensal nunca llama a la API**, la web QR la consulta desde su servidor (ADR-021). En desarrollo la API relee `WEB_QR_BASE_URL` sin reiniciar. Con Stripe en modo de pruebas haría falta además `stripe listen --forward-to localhost:4000/v1/webhooks/psp/stripe`.
+**Acceso desde móviles:** `pnpm poc:tunnel` (o `pnpm poc:up --tunnel`) levanta un túnel rápido de Cloudflare (`cloudflared`, descargado en `.tools/` si no está instalado) y escribe su URL en `WEB_QR_BASE_URL`. Solo se expone la web QR: **el navegador del comensal nunca llama a la API**, la web QR la consulta desde su servidor (ADR-021). En desarrollo la API relee `WEB_QR_BASE_URL` sin reiniciar. Con Stripe en modo de pruebas haría falta además `stripe listen --forward-to localhost:4000/v1/webhooks/psp/stripe`.
 
 ### 16.6 Pruebas de la PoC
 
@@ -523,5 +525,5 @@ Al terminar imprime las URL y un QR en la terminal para abrir la web QR desde el
 |---|---|
 | D-01 cerrada | Implementar el adaptador real del PSP. `FakePaymentProvider` se queda para tests |
 | D-02 cerrada | Implementar el adaptador real del software de caja. `FakePosConnector` se queda para tests y demos |
-| Hito M0 del ROADMAP | Añadir Sentry y OpenTelemetry; el despliegue pasa a k3d con el hito MS (ADR-030; antes Terraform y staging en AWS). Ya hechos: doble factor de comercio y alta de comercio, locales y mesas (ADR-025), Gitleaks, Semgrep y Dependabot |
+| Hito M0 del ROADMAP | Añadir Sentry y OpenTelemetry; el despliegue pasa a k3d en la fase final del proyecto, después del hito MS (ADR-030; antes Terraform y staging en AWS). Ya hechos: doble factor de comercio y alta de comercio, locales y mesas (ADR-025), Gitleaks, Semgrep y Dependabot |
 | Esquema de BD | Las tablas `fake_*` se mantienen solo en entornos que no son producción (migración condicionada o esquema `dev`) |
