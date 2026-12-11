@@ -3,7 +3,7 @@ name: comercechat
 
 services:
   postgres:
-    image: postgis/postgis:16-3.4
+    image: postgis/postgis:18-3.7
     environment:
       POSTGRES_USER: comercechat
       POSTGRES_PASSWORD: comercechat
@@ -34,7 +34,7 @@ services:
       retries: 30
 
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.33
     ports:
       - '127.0.0.1:8025:8025'
       - '127.0.0.1:1025:1025'
@@ -66,7 +66,7 @@ services:
   # al arrancar la API (SQS_CREATE_QUEUES=on) y desaparecen al recrear el contenedor.
   # Interfaz de consulta en http://localhost:9325.
   sqs:
-    image: softwaremill/elasticmq-native:1.6.14
+    image: softwaremill/elasticmq-native:1.7.1
     ports:
       - '127.0.0.1:9324:9324'
       - '127.0.0.1:9325:9325'
@@ -74,7 +74,7 @@ services:
   # Visor de trazas opcional (ADR-027): docker compose --profile observability up -d y TELEMETRY=on.
   # Recibe OTLP en 4318 y se consulta en http://localhost:16686. En memoria.
   jaeger:
-    image: jaegertracing/jaeger:2.11.0
+    image: jaegertracing/jaeger:2.23.0
     profiles: [observability]
     ports:
       - '127.0.0.1:16686:16686'
@@ -84,7 +84,7 @@ services:
   # Expone SOLO la web QR (puerto 3000) en una URL aleatoria *.trycloudflare.com que cambia
   # cada vez que se recrea el contenedor. La API y el panel siguen siendo solo locales.
   tunnel:
-    image: cloudflare/cloudflared:2026.9.3
+    image: cloudflare/cloudflared:2026.10.7
     profiles: [tunnel]
     command: tunnel --no-autoupdate --url http://host.docker.internal:3000
     extra_hosts:
