@@ -16,6 +16,10 @@ updates:
       # Fijado a ~5.9: el CLI de Nest no soporta TypeScript 7 (ADR-020).
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # Tipos de la versión de Node en la que corre el proyecto (.nvmrc: 22). Los de una versión mayor
+      # dejarían compilar APIs que Node 22 no tiene.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
