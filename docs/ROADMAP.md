@@ -110,10 +110,11 @@ Cada hito termina con una demostración en staging y una lista de requisitos de 
 - **Hecho cuando:** `apps/api` ya no existe, `pnpm e2e` pasa contra el gateway con todos los servicios arrancados en local y se cumple la condición de «hecho» de M0 en local. En k3d se comprueba en la fase final.
 - **Progreso:**
   - ✅ F0 (12-nov-2026): ADR-029, ADR-030 y D-07; documentación actualizada.
+  - ✅ F6 (11-dic-2026, en revisión): `loyalty` como servicio aparte y `apps/api` convertida en `services/table-payments`; un rol de Postgres por servicio, seed en `tools/db`, dependency-cruiser entre servicios y los criterios 2–4 como pruebas de sistema contra el gateway (`e2e/system`), dentro de `pnpm e2e`. Con esto se cumple la condición de «hecho» de MS en local.
   - ✅ F5 (11-dic-2026): `identity` y `merchant-venues` como servicios aparte, con su esquema, su outbox y sus migraciones. La API valida las sesiones y consulta comercios, locales, mesas y QR por HTTP.
   - ✅ F4 (11-dic-2026): `realtime`, `audit` y `analytics` como servicios aparte (`services/*`), con su esquema y sus migraciones, detrás del gateway.
   - ✅ F3 (13-nov-2026): el PSP y el software de caja simulados como servicios aparte (`services/fake-psp`, `services/fake-pos`), con las primeras rutas internas entre servicios.
-  - ✅ F2 (13-nov-2026): paquetes compartidos (`service-kit`, `auth-client`, `contracts`, `pos-connectors`) y gateway nginx en `:4000`, con la API en `:4100`.
+  - ✅ F2 (13-nov-2026): paquetes compartidos (`service-kit`, `auth-client`, `contracts`, `pos-connectors`) y gateway nginx en `:4000`, con la API en `:4100` (desde F6, cada servicio en su puerto, `:4101`–`:4109`).
   - ✅ F1 (12-nov-2026): fronteras dentro del monolito.
     - dependency-cruiser con 0 violaciones;
     - fachadas públicas por contexto;

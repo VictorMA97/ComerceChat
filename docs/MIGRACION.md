@@ -1,6 +1,6 @@
 # MIGRACIÓN: del monolito modular a microservicios
 
-> **Estado:** v0.7 (11-dic-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F5 hechas** (F5 en `ms/f5-identity-venues`); la siguiente fase es F6.
+> **Estado:** v0.8 (11-dic-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F6 hechas** (F6 en `ms/f6-loyalty-table-payments`, pendiente de revisión): el hito MS ha terminado y `apps/api` ya no existe. Queda la fase final (Docker y k3d), al final del proyecto.
 > **Documentos relacionados:** [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md) · [ROADMAP.md](ROADMAP.md) · [STRIDE.md](STRIDE.md)
 >
 > Las afirmaciones sobre el código actual llevan `[HECHO]` (comprobadas en el repositorio a fecha de este documento). Las estimaciones y elecciones de diseño de este plan, `[HIPÓTESIS]`.
@@ -123,10 +123,11 @@ apps/        web-qr · merchant-panel                (sin cambios de comportamie
 services/    identity · merchant-venues · table-payments · loyalty · realtime · audit · analytics · fake-psp · fake-pos
 packages/    shared-types · api-client · service-kit · auth-client · contracts · pos-connectors
 deploy/      gateway/ (plantilla de nginx)  ·  en la fase final: docker/ (Dockerfile común) · k8s/ (base + overlay local) · k3d/ (clúster)
-e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
+tools/       db (seed, db:reset y roles de Postgres; solo desarrollo, no lo importa ningún servicio)
+e2e/         Playwright: tests/ (navegador) + system/ (pruebas de sistema contra el gateway)
 ```
 
-`apps/api` desaparece al final de la migración.
+`apps/api` desaparece al final de la migración. **[HECHO] en F6.**
 
 ### 3.3 Comunicación
 
@@ -166,10 +167,10 @@ e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
 
 ### 3.4 Datos
 
-- Una base de datos `comercechat` con un esquema por servicio (`identity`, `venues`, `payments`, `loyalty`, `audit`, `analytics`, `fake_psp`, `fake_pos`). Cada servicio tiene su rol, con permisos solo sobre su esquema: la frontera la impone la base de datos, no la disciplina. **[HECHO] en F1** los esquemas; **los roles llegan al extraer cada servicio** (F3–F6), cuando tenga su propia `DATABASE_URL`: con un solo proceso habría que abrir un pool por contexto.
-- En F1, `outbox_events` e `idempotency_keys` siguen en un esquema común `platform`: al extraer cada servicio, tendrá las suyas en su esquema.
+- Una base de datos `comercechat` con un esquema por servicio (`identity`, `venues`, `payments`, `loyalty`, `audit`, `analytics`, `fake_psp`, `fake_pos`). Cada servicio tiene su rol, con permisos solo sobre su esquema: la frontera la impone la base de datos, no la disciplina. **[HECHO] en F1** los esquemas y **en F6** los roles: `cc_<esquema>`, dueño de su esquema y sin permisos sobre los demás, con su `<SERVICIO>_DATABASE_URL`. Los crea `pnpm db:migrate` con el administrador (`tools/db/src/roles.ts`); `DATABASE_URL` es la del administrador y solo la usan `tools/db` y los tests.
+- En F1, `outbox_events` e `idempotency_keys` siguen en un esquema común `platform`: al extraer cada servicio, tendrá las suyas en su esquema. **[HECHO] en F6**: `platform` ya no existe.
 - Sin claves foráneas entre esquemas: los ids de otros servicios son columnas `uuid` sin referencia (como ya hace `audit_logs.merchant_id`, ADR-028).
-- PostGIS: la extensión se crea una vez en el arranque del clúster; `merchant_locations.geo` mantiene la corrección manual de ADR-019.
+- PostGIS: la extensión se crea una vez en el arranque del clúster (en local, `tools/db/src/roles.ts`, porque crear una extensión exige ser superusuario); `merchant_locations.geo` mantiene la corrección manual de ADR-019.
 - Migraciones: cada servicio tiene su `drizzle.config.ts`, su carpeta `drizzle/` y su tabla de control en su esquema (`migrationsSchema`). Como no hay datos de producción, se **rehace la línea base**: una migración inicial por servicio en lugar de mover las `0000`–`0005`. Los triggers de solo inserción de ADR-028 se mantienen en `audit.audit_logs` e `identity.user_consents`.
 - Redis compartido con prefijo de claves por servicio (`<servicio>:`). Los canales de tiempo real (`rt:location:*`) son un contrato común.
 - Seed: uno por servicio con ids fijos y coherentes entre servicios, más un orquestador (`pnpm db:seed`) que los ejecuta en orden. Los 14 pagos históricos se cargan también en el modelo de lectura de `analytics`.
@@ -177,7 +178,7 @@ e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
 ### 3.5 Despliegue mínimo (lo único de DevOps que entra)
 
 **Durante el hito MS** (sin Docker):
-- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. Hoy (F5) existen `apps/api` en `:4100`, `identity` en `:4101`, `merchant-venues` en `:4102`, `realtime` en `:4105`, `audit` en `:4106`, `analytics` en `:4107`, `fake-psp` en `:4108` y `fake-pos` en `:4109`. Quedan `:4103` y `:4104` para table-payments y loyalty. `pnpm dev` lleva `--concurrency=20`: Turborepo admite por defecto 10 procesos persistentes y ya son 11.
+- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`: `identity` en `:4101`, `merchant-venues` en `:4102`, `table-payments` en `:4103`, `loyalty` en `:4104`, `realtime` en `:4105`, `audit` en `:4106`, `analytics` en `:4107`, `fake-psp` en `:4108` y `fake-pos` en `:4109` **[HECHO] en F6**. `pnpm dev` lleva `--concurrency=20`: Turborepo admite por defecto 10 procesos persistentes y ya son 11.
 - `pnpm poc:infra install|start|stop|status` (`scripts/poc-infra.mjs`): Postgres + PostGIS, Redis, ElasticMQ (Java), Mailpit y, con `--observability`, Jaeger, como procesos del usuario con los datos en `.data/` y las herramientas descargadas en `.tools/`. En Debian, Ubuntu o WSL instala lo que falte con apt y deja parados los servicios del sistema. También arranca el gateway (nginx) en `127.0.0.1:4000`, que enruta a los servicios del host. `API_BASE_URL` y los BFF no cambian.
 - La CI sigue con los `services:` de GitHub Actions (Postgres 16, Redis 7, ElasticMQ).
 - **Configuración de nginx:** una sola plantilla (`deploy/gateway/default.conf.template`) con los destinos como variables, para servir igual en local y en Kubernetes. En las rutas SSE (`qr/:code/events`, `merchant/events`): `proxy_buffering off` y un `proxy_read_timeout` largo. En los webhooks, el cuerpo pasa intacto, porque la firma se verifica sobre el cuerpo en bruto (ADR-015).
@@ -289,7 +290,7 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 - El gateway enruta las rutas de los tres a sus servicios (`pnpm poc:infra start` lo vuelve a generar).
 - Tests de la API: `startServices` (antes `startSimulators`) levanta también los tres servicios en el proceso. El aviso en tiempo real se comprueba con un SSE real contra `realtime`.
 - Como en F3, los servicios usan todavía la `DATABASE_URL` común: el rol de Postgres por servicio ([§3.4](#34-datos)) sigue pendiente.
-- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway: sala «Pagada» en 0,9 s (criterio 5) y registro de actividad del comercio nuevo. En una de cuatro ejecuciones de la integración falló una vez «4 pagadores simultáneos por platos» por tiempo de espera de la caja; no se repitió [INCIERTO: si es carga del equipo o una carrera previa].
+- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway: sala «Pagada» en 0,9 s (criterio 5) y registro de actividad del comercio nuevo. En una de cuatro ejecuciones de la integración falló una vez «4 pagadores simultáneos por platos» por tiempo de espera de la caja; no se repitió [HIPÓTESIS, desde F6: la carrera de fake-pos que la prueba de sistema hizo fallar siempre (pagos simultáneos que no cerraban la cuenta, ver F6); en la integración, el modo caos espacia los webhooks y la hace rara. No se reprodujo con la integración].
 
 **Plan original:**
 - `realtime`, `audit` y `analytics` (modelo de lectura a partir de `PaymentCaptured`).
@@ -305,7 +306,7 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 - La API ya no tiene `JWT_*`, `PII_ENCRYPTION_KEY`, `SMTP_URL`, `OTP_SENDER`, `AUTH_PROVIDER` ni `QR_HMAC_SECRET` en su configuración: son de identity o de merchant-venues.
 - Tests de la API: `startServices` levanta también identity (con `otpSender` opcional, para leer los códigos) y merchant-venues. `routed()` (`test/simulators.ts`) envía cada ruta a su servicio como el gateway, e `issueTableQr()` emite QR con el `QrService` de merchant-venues.
 - Como en F3 y F4, los servicios usan la `DATABASE_URL` común: el rol de Postgres por servicio sigue pendiente. identity y merchant-venues no usan `Idempotency-Key`, así que `platform.idempotency_keys` queda solo para la API.
-- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway (2 de 2, con `alta-comercio.spec.ts`: registro con doble factor, local con mesas y QR que acepta pagos). Dos veces, justo después de cambiar el código, el unitario de `service-kit` falló dentro de `pnpm test:unit`; en 6 ejecuciones forzadas posteriores no se repitió y no quedó la salida del fallo [INCIERTO: la causa; quizá el tiempo de espera de `index.spec.ts`, que importa todos los módulos del kit, con el equipo cargado].
+- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway (2 de 2, con `alta-comercio.spec.ts`: registro con doble factor, local con mesas y QR que acepta pagos). Dos veces, justo después de cambiar el código, el unitario de `service-kit` falló dentro de `pnpm test:unit`; en 6 ejecuciones forzadas posteriores no se repitió y no quedó la salida del fallo [HIPÓTESIS, desde F6: la caché de módulos de Vitest compartida, ver F6; en F6 sí quedó la salida (`ENOTEMPTY` en `node_modules/.vitest-cache`) en otros paquetes, y no se ha vuelto a ver tras corregirla].
 
 **Plan original:**
 - `identity` sirve `/internal/sessions/*`.
@@ -313,7 +314,19 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 - Alta de comercio con doble factor de extremo a extremo (`merchant-onboarding`, `alta-comercio.spec.ts`).
 - **Hecho cuando:** la condición de «hecho» de M0 sigue cumpliéndose en local.
 
-### F6. `loyalty` y `table-payments` (3–4 días)
+### F6. `loyalty` y `table-payments` (3–4 días) · ✅ hecha el 11-dic-2026
+
+**Resultado** (rama `ms/f6-loyalty-table-payments`, un commit por sub-paso):
+- F6.1: `services/loyalty` (puerto 4104): programas, puntos, recompensas, promociones y emisión de cupones, con su outbox y su tabla de `Idempotency-Key` en el esquema `loyalty` (`service-kit` gana `idempotencyKeysTable(esquema)` e `IdempotencyModule.forRoot(tabla)`). Reclama pagos (`POST /v1/internal/payments/:id/claim`) y materializa cupones (`POST /v1/internal/coupons`) en table-payments con `PaymentsClient`; table-payments le pide los puntos del justificante (`POST /v1/internal/loyalty/receipt-points`) y, si loyalty no responde, muestra el justificante sin puntos. Contratos en `packages/contracts/src/payments.ts`. fake-pos llama a table-payments por `PAYMENTS_INTERNAL_URL`.
+- Caché de Vitest por paquete: con Turborepo, varios paquetes vaciaban a la vez la caché de módulos común de Vitest 5 (`node_modules/.vitest-cache` en la raíz) y uno fallaba con `ENOTEMPTY`. Cada paquete tiene ahora la suya (`fsModuleCachePath`). Es la causa probable del fallo de F5 ([HIPÓTESIS]).
+- F6.2: `apps/api` pasa a ser `services/table-payments` (puerto 4103, `@comercechat/table-payments`), con `src/table-payments/*` aplanado en `src/*`. Su outbox y sus `Idempotency-Key` pasan a su esquema `payments`, y `platform` desaparece. Línea base nueva (una `0000` en lugar de las `0000`–`0008` de la API): las bases locales anteriores necesitan `pnpm db:reset` una vez, y `pnpm db:migrate` lo avisa. El gateway envía `/v1/health` y `/docs` a table-payments; `pnpm poc:keys` cambia `API_PORT` por `TABLE_PAYMENTS_PORT` en los `.env.local` antiguos. `startTelemetry` pide el nombre del servicio.
+- F6.3: seed y `db:reset` en `tools/db` (`@comercechat/db-tools`), un paquete solo de desarrollo del que no depende ningún servicio. Sustituye al «seed por servicio con orquestador» de [§3.4](#34-datos): uno solo que escribe con los paquetes de cada servicio es más simple y basta mientras no haya datos de producción.
+- F6.4: dependency-cruiser en la raíz (`.dependency-cruiser.cjs`, `pnpm lint:deps`, dentro de `pnpm lint` y del `pre-push`): un servicio no importa de otro, un paquete no importa servicios y no hay ciclos. Sustituye a las reglas entre contextos de `apps/api`.
+- F6.5: pruebas de sistema en `e2e/system/dinero.spec.ts` (proyecto `sistema` de Playwright, dentro de `pnpm e2e`, después del recorrido en navegador): los criterios 2, 3 y 4 de SPEC §3.3 contra el gateway con todos los servicios arrancados, solo con rutas públicas y como las llaman las apps Next. Encontraron una carrera en fake-pos: varios pagos simultáneos de la misma mesa no veían los de los demás y ninguno cerraba la cuenta aunque entre todos la cubrieran; ahora la cuenta se bloquea (`FOR UPDATE`) al registrar un pago. Las pruebas en proceso de `services/table-payments/test` se quedan (corren en la CI, sin gateway).
+- F6.6: un rol de Postgres por servicio ([§3.4](#34-datos)). El migrador de drizzle ejecuta siempre `CREATE SCHEMA IF NOT EXISTS`, que exige permiso CREATE sobre la base de datos aunque el esquema exista; los servicios migran con `migrateSchema` (`service-kit/db`), que hace lo mismo sin esa sentencia. Las líneas base ya no crean esquemas ni PostGIS. Los tests de integración preparan los datos de otros esquemas con la conexión del administrador (`adminDb()`). Comprobado que un rol no puede leer otro esquema ni crear esquemas.
+- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm build`, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway: 5 de 5 (alta de comercio, recorrido completo y los criterios 2, 3 y 4). Ejecutar `pnpm e2e` muchas veces seguidas agota el límite de 5 altas de comercio por hora e IP (`merchantRegister`) y falla el alta con «Demasiadas peticiones»: es el límite, no un fallo.
+
+**Plan original:**
 - `loyalty` sale con `claim` y la emisión de cupones por `/internal/*`.
 - Lo que queda de `apps/api` es `table-payments`: se renombra y se mueve a `services/`.
 - **Hecho cuando:** los tres criterios de concurrencia e idempotencia pasan contra el gateway y `apps/api` ya no existe.
@@ -329,7 +342,7 @@ Antes era la F7 de este hito. Desde el 13-nov-2026 es la última fase del proyec
 ## 5. Estrategia de pruebas
 
 - Los tests unitarios se mueven con su código.
-- Los E2E de `apps/api/test/*.e2e-spec.ts` se dividen:
+- Los E2E de `apps/api/test/*.e2e-spec.ts` se dividen (en F6 se quedaron en `services/table-payments/test`, con todos los servicios en proceso, y los criterios de dinero se añadieron como pruebas de sistema en `e2e/system/dinero.spec.ts`):
   - **de servicio:** cada servicio contra su esquema, con los demás simulados en `/internal/*`;
   - **de sistema** (`e2e/system/`): los escenarios de dinero (`payments`, `split-realtime`, `loyalty-coupons`, `queue-sqs`, `security`) contra el gateway con todos los servicios arrancados.
 - Pruebas de contrato de eventos y de rutas internas con los esquemas zod de `packages/contracts`.

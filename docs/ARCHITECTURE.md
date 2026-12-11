@@ -2,7 +2,7 @@
 
 > **Estado:** v0.4 (12-nov-2026). Incluye la arquitectura de la PoC local ([§16](#poc-local)).
 >
-> **Migración en curso (hito MS):** la arquitectura objetivo pasa de monolito modular a microservicios dentro del monorepo ([ADR-029](DECISIONS.md#adr-029)), con nginx como gateway; su despliegue en Kubernetes local con k3d es la última fase del proyecto ([ADR-030](DECISIONS.md#adr-030)). Detalle y fases en [MIGRACION.md](MIGRACION.md). Hasta la fase F6, el código sigue en `apps/api` como se describe en §5, §13 y §16.
+> **Migración a microservicios (hito MS, hecha hasta F6):** el monolito modular pasó a microservicios dentro del monorepo ([ADR-029](DECISIONS.md#adr-029)), en `services/*` detrás de un gateway nginx, con un esquema y un rol de Postgres por servicio; su despliegue en Kubernetes local con k3d es la última fase del proyecto ([ADR-030](DECISIONS.md#adr-030)). Detalle y fases en [MIGRACION.md](MIGRACION.md). El diagrama de §2 describe el monolito anterior: lo que era `apps/api` es hoy `services/table-payments` y el resto de servicios ([MIGRACION §3.1](MIGRACION.md#servicios)).
 > **Documentos relacionados:**
 > - Requisitos en [SPEC.md](SPEC.md).
 > - Razones de cada elección en [DECISIONS.md](DECISIONS.md).
@@ -61,7 +61,7 @@
 | Web QR | Next.js (App Router) + TypeScript + React, renderizado en servidor y en el borde | Carga < 1,5 s en 4G sin instalación (ADR-002) |
 | Panel comercio + backoffice | Next.js + shadcn/ui + TanStack Query | Mismo stack que la web QR |
 | App usuario | React Native con Expo (EAS Build + EAS Update) | Comparte TypeScript y tipos (ADR-008) |
-| Backend | NestJS 12 (ESM, Node 22 LTS); microservicios en `services/*` (hoy aún monolito en `apps/api`); tests con Vitest | ADR-029, ADR-020 |
+| Backend | NestJS 12 (ESM, Node 22 LTS); microservicios en `services/*` (desde MS F6; antes, monolito en `apps/api`); tests con Vitest | ADR-029, ADR-020 |
 | Gateway | nginx con configuración declarativa (`deploy/gateway/nginx.conf`) | ADR-030 |
 | ORM / migraciones | Drizzle ORM + migraciones SQL generadas con drizzle-kit y revisadas | SQL explícito para bloqueos, RETURNING y PostGIS (ADR-019) |
 | Base de datos | PostgreSQL 16 + PostGIS (RDS Multi-AZ) | ACID para el registro de puntos y los canjes; consultas geográficas (ADR-010) |
@@ -135,7 +135,7 @@ comercechat/
 
 **Reglas entre módulos** (desde MS F1 las comprueba dependency-cruiser en `pnpm lint`; cada contexto expone su API en `src/<contexto>/public/` y sus tablas están en su propio esquema de Postgres, sin claves foráneas hacia otros):
 - Un módulo solo accede a las tablas de otro a través de su servicio público. Prohibido hacer joins entre tablas de módulos distintos desde fuera del módulo propietario; la excepción son las vistas de `analytics` sobre la réplica.
-- Los eventos de dominio se publican con patrón **outbox** (tabla `outbox_events` + worker → SQS). Así no se pierden eventos si el proceso cae entre el commit y la publicación. Desde MS F1 son versionados (`PaymentCaptured.v1`, `CouponIssued.v1`, `CouponRedeemed.v1`, `AuditRecorded.v1`…, en `apps/api/src/contracts/events.ts`), llevan los datos que necesita cada consumidor y van a una cola por contexto consumidor (`domain-events-<contexto>`). Los futuros `PaymentRefunded` y `PaymentDisputed` entrarán en el mismo catálogo.
+- Los eventos de dominio se publican con patrón **outbox** (tabla `outbox_events` + worker → SQS). Así no se pierden eventos si el proceso cae entre el commit y la publicación. Desde MS F1 son versionados (`PaymentCaptured.v1`, `CouponIssued.v1`, `CouponRedeemed.v1`, `AuditRecorded.v1`…, hoy en `packages/contracts/src/events.ts`), llevan los datos que necesita cada consumidor y van a una cola por contexto consumidor (`domain-events-<contexto>`). Los futuros `PaymentRefunded` y `PaymentDisputed` entrarán en el mismo catálogo.
 
 ## 6. Abstracciones de proveedores
 
@@ -177,7 +177,7 @@ Para la PoC y los tests existe además `FakePaymentProvider`, que simula el PSP 
 
 ```ts
 interface PosConnector {
-  // Implementado en P2 (apps/api/src/pos/pos-connector.ts). `locationId` selecciona credenciales y local.
+  // Implementado en P2; hoy en packages/pos-connectors. `locationId` selecciona credenciales y local.
   getOpenBill(locationId: string, externalTableId: string): Promise<PosBill | null>;
   registerPayment(locationId: string, externalTableId: string,
     p: { amountCents: number; tipCents: number; reference: string }): Promise<{ billClosed: boolean }>;
@@ -259,7 +259,7 @@ web-qr                     api                          PSP                     
 ## 10. Modelo de datos
 
 Convenciones:
-- Desde MS F1, cada contexto tiene su esquema de Postgres (`identity`, `venues`, `payments`, `loyalty`, `audit`, `analytics`, `fake_pos`, `fake_psp`; outbox e idempotencia en `platform`) y no hay claves foráneas entre esquemas. El diagrama de abajo es lógico: las flechas entre contextos son ids sin referencia. Cambios respecto a él: los QR de cobro están en `payments.payment_qr_codes`; la emisión de cupones, en `loyalty.coupon_issuances`; la analítica, en `analytics.payment_facts` (ver [MIGRACION.md §3](MIGRACION.md#arquitectura-objetivo)).
+- Desde MS F1, cada contexto tiene su esquema de Postgres (`identity`, `venues`, `payments`, `loyalty`, `audit`, `analytics`, `fake_pos`, `fake_psp`; y, desde MS F6, el outbox y la idempotencia de cada servicio en su esquema y un rol de Postgres por servicio) y no hay claves foráneas entre esquemas. El diagrama de abajo es lógico: las flechas entre contextos son ids sin referencia. Cambios respecto a él: los QR de cobro están en `payments.payment_qr_codes`; la emisión de cupones, en `loyalty.coupon_issuances`; la analítica, en `analytics.payment_facts` (ver [MIGRACION.md §3](MIGRACION.md#arquitectura-objetivo)).
 - Identificadores `uuid` (v7).
 - Importes en `*_cents BIGINT` + `currency CHAR(3)`.
 - Columnas `created_at` y `updated_at` en todas las tablas.
@@ -343,7 +343,7 @@ outbox_events(id, aggregate, aggregate_id, type, payload JSONB, created_at, publ
 - REST JSON en `api.<dominio>/v1`. La especificación OpenAPI se genera desde NestJS y de ella sale `packages/api-client`.
 - **Errores:** formato RFC 9457 (`application/problem+json`) con un `code` estable (p. ej. `COUPON_ALREADY_REDEEMED`).
 - **Idempotencia:** cabecera `Idempotency-Key` obligatoria en todas las peticiones POST que crean pagos, reembolsos, canjes o campañas. Se guarda 24 h con la respuesta.
-  - La aplica `IdempotencyService` (`apps/api/src/common/`, tabla `idempotency_keys`) con un ámbito por operación: `payment-session` y `reward-redeem:<userId>` (`POST /me/rewards/:id/redeem`, FR-LOY-03). La misma clave con el mismo cuerpo devuelve la respuesta guardada; con otro cuerpo, 422 `IDEMPOTENCY_KEY_REUSED`; si la original sigue en curso, 409 `IDEMPOTENCY_IN_PROGRESS`; sin clave válida, 400 `IDEMPOTENCY_KEY_REQUIRED`. Si la operación falla, la clave se libera.
+  - La aplica `IdempotencyService` (`packages/service-kit`, con la tabla `idempotency_keys` del esquema de cada servicio) con un ámbito por operación: `payment-session` y `reward-redeem:<userId>` (`POST /me/rewards/:id/redeem`, FR-LOY-03). La misma clave con el mismo cuerpo devuelve la respuesta guardada; con otro cuerpo, 422 `IDEMPOTENCY_KEY_REUSED`; si la original sigue en curso, 409 `IDEMPOTENCY_IN_PROGRESS`; sin clave válida, 400 `IDEMPOTENCY_KEY_REQUIRED`. Si la operación falla, la clave se libera.
   - `apps/web-qr` genera la clave en el servidor al pintar el formulario y la reutiliza en los reintentos del mismo intento.
 - **Autenticación:**
   - Usuarios: JWT de acceso de 15 min + token de renovación rotativo.
@@ -424,16 +424,17 @@ Alcance funcional en [SPEC.md §3.3](SPEC.md#poc). Decisiones en [DECISIONS.md �
  │ pnpm dev (Turborepo)                                      │◄──────┘ http://<IP-LAN>:3000/t/{code}
  │  ├─ apps/web-qr          :3000  (+ /fake-psp/checkout)    │         (o https://<túnel> si se usa
  │  ├─ apps/merchant-panel  :3001  (+ /pos-simulator)        │          Stripe en modo de pruebas)
- │  ├─ apps/api (HTTP)      :4100  (/v1, /docs fuera de prod)│
- │  │   detrás del gateway nginx :4000 (pnpm poc:infra, MS F2)  │
+ │  │   servicios detrás del gateway nginx :4000 (poc:infra)  │
  │  ├─ services/identity    :4101  (sesiones, MS F5)         │
  │  ├─ services/merchant-venues :4102 (comercios y QR, MS F5)│
+ │  ├─ services/table-payments :4103 (cuenta y pago, MS F6)  │
+ │  ├─ services/loyalty     :4104  (puntos y cupones, MS F6) │
  │  ├─ services/realtime    :4105  (SSE, MS F4)              │
  │  ├─ services/audit       :4106  (actividad, MS F4)        │
  │  ├─ services/analytics   :4107  (analítica, MS F4)        │
  │  ├─ services/fake-psp    :4108  (PSP simulado, MS F3)     │
  │  ├─ services/fake-pos    :4109  (caja simulada, MS F3)    │
- │  └─ apps/api (worker)           (BullMQ)                  │
+ │  └─ cada servicio con sus workers (PROCESS_ROLE=all)       │
  │                                                           │
  │ pnpm poc:infra start (procesos locales, datos en .data/)  │
  │  ├─ postgres ≥16 + postgis :5432                          │
@@ -463,7 +464,7 @@ Alcance funcional en [SPEC.md §3.3](SPEC.md#poc). Decisiones en [DECISIONS.md �
 | Terraform / AWS / ECS | No aplica (sustituido por Kubernetes local con k3d, ADR-030) | — |
 | App móvil (Expo) | No aplica | — |
 
-**Regla de código:** los simuladores son servicios aparte desde MS F3, `services/fake-psp` y `services/fake-pos`, y sus adaptadores en la API son `apps/api/src/table-payments/payments/providers/fake-payment.provider.ts` y `FakePosHttpConnector` (`packages/pos-connectors`). **No se pueden activar en producción**: los simuladores se niegan a arrancar con `NODE_ENV=production`. Si `NODE_ENV=production`, el arranque falla cuando algún selector vale `fake` o `console`.
+**Regla de código:** los simuladores son servicios aparte desde MS F3, `services/fake-psp` y `services/fake-pos`, y sus adaptadores en table-payments son `services/table-payments/src/payments/providers/fake-payment.provider.ts` y `FakePosHttpConnector` (`packages/pos-connectors`). **No se pueden activar en producción**: los simuladores se niegan a arrancar con `NODE_ENV=production`. Si `NODE_ENV=production`, el arranque falla cuando algún selector vale `fake` o `console`.
 
 <a id="poc-fakes"></a>
 ### 16.3 Simuladores
@@ -519,9 +520,9 @@ Al terminar imprime las URL y un QR en la terminal para abrir la web QR desde el
 | Prueba | Herramienta | Cubre el criterio de SPEC §3.3 |
 |---|---|---|
 | Recorrido completo escaneo → pago → puntos → cupón → panel | `pnpm e2e` (`e2e/tests/recorrido-completo.spec.ts`, Playwright: comensal + panel) ✅ P4 | 1, 5 |
-| 4 pagadores simultáneos en la misma mesa | `apps/api/test/split-realtime.e2e-spec.ts` (✅ P3) + navegador con 4 móviles por el túnel | 2 |
-| Webhook duplicado ×10 y desordenado | `apps/api/test/payments.e2e-spec.ts` (✅ P2) y `split-realtime.e2e-spec.ts` con `FAKE_PSP_CHAOS=on` (✅ P3) | 3 |
-| 100 canjes paralelos del mismo cupón | `apps/api/test/loyalty-coupons.e2e-spec.ts` ✅ P4 | 4 |
+| 4 pagadores simultáneos en la misma mesa | `services/table-payments/test/split-realtime.e2e-spec.ts` (✅ P3) y `e2e/system/dinero.spec.ts` contra el gateway (✅ MS F6) + navegador con 4 móviles por el túnel | 2 |
+| Webhook duplicado ×10 y desordenado | `services/table-payments/test/payments.e2e-spec.ts` (✅ P2), `split-realtime.e2e-spec.ts` con `FAKE_PSP_CHAOS=on` (✅ P3) y `e2e/system/dinero.spec.ts` contra el gateway (✅ MS F6) | 3 |
+| 100 canjes paralelos del mismo cupón | `services/table-payments/test/loyalty-coupons.e2e-spec.ts` ✅ P4 y `e2e/system/dinero.spec.ts` contra el gateway (✅ MS F6) | 4 |
 | Firma de QR manipulada o caducada | Test unitario | — |
 
 ### 16.7 Del PoC al MVP
