@@ -62,7 +62,7 @@
 | Panel comercio + backoffice | Next.js + shadcn/ui + TanStack Query | Mismo stack que la web QR |
 | App usuario | React Native con Expo (EAS Build + EAS Update) | Comparte TypeScript y tipos (ADR-008) |
 | Backend | NestJS 12 (ESM, Node 22 LTS); microservicios en `services/*` (desde MS F6; antes, monolito en `apps/api`); tests con Vitest | ADR-029, ADR-020 |
-| Gateway | nginx con configuración declarativa (`deploy/gateway/nginx.conf`) | ADR-030 |
+| Gateway | nginx con configuración declarativa (`deploy/gateway/default.conf.template`, renderizada por `pnpm poc:infra start`) | ADR-030 |
 | ORM / migraciones | Drizzle ORM + migraciones SQL generadas con drizzle-kit y revisadas | SQL explícito para bloqueos, RETURNING y PostGIS (ADR-019) |
 | Base de datos | PostgreSQL 16 + PostGIS (RDS Multi-AZ) | ACID para el registro de puntos y los canjes; consultas geográficas (ADR-010) |
 | Cache / bloqueos / tiempo real | Redis (ElastiCache) | ADR-010 |

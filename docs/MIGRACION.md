@@ -89,7 +89,7 @@ Decisiones tomadas con el propietario del proyecto (12-nov-2026):
 
 | Servicio | Origen en `apps/api` | Tablas (esquema propio) | Rutas públicas `/v1` |
 |---|---|---|---|
-| **gateway** (nginx) | nuevo: `deploy/gateway/nginx.conf` | — | todas: enruta por ruta concreta (`location` exactas o con regex, por los prefijos compartidos de [§2.3](#23-lo-que-hay-que-resolver-hecho)), deja pasar sin tocar las cabeceras de IP que reenvían los BFF (ADR-021) y `traceparent`, y no expone `/internal/*` |
+| **gateway** (nginx) | nuevo: `deploy/gateway/default.conf.template` | — | todas: enruta por ruta concreta (`location` exactas o con regex, por los prefijos compartidos de [§2.3](#23-lo-que-hay-que-resolver-hecho)), deja pasar sin tocar las cabeceras de IP que reenvían los BFF (ADR-021) y `traceparent`, y no expone `/internal/*` |
 | **identity** | `auth`, `users` (OTP, sesión, consentimientos), `token-revocation` | `merchant_users`, `merchant_user_recovery_codes`, `users`, `user_consents` | `merchant/auth/*` (login, MFA, logout), `auth/otp/*`, `auth/logout`, `me`, `me/consents` |
 | **merchant-venues** | `merchants`, `venues`, `qr` (estáticos) | `merchants`, `merchant_locations`, `tables`, `qr_codes` (solo estáticos), `pos_integrations` cuando exista | `merchant/auth/register`, `merchant/me`, `merchant/psp/onboarding/simulate`, `merchant/locations/*`, `merchant/tables/:id/qr/regenerate`, `qr/:code` |
 | **table-payments** | `payments`, `tables` (cuenta, sala), QR dinámico, `pos-sync`, cupones (reserva, canje, listado) | `orders`, `order_items`, `order_allocations`, `payments`, `transactions`, `psp_webhook_events`, `idempotency_keys`, `payment_qr_codes` (QR dinámicos), `coupons` (estado: reserva y canje), `coupon_redemptions` | `qr/:code/bill`, `payment-sessions`, `payments/*`, `webhooks/psp/:provider`, `merchant/tables/:id/payment-qr`, `merchant/dynamic-qr/*`, `qr/dynamic/*`, `merchant/floor`, `me/coupons` |
@@ -336,6 +336,7 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 Antes era la F7 de este hito. Desde el 13-nov-2026 es la última fase del proyecto: el hito MS termina con F6.
 - Imágenes, clúster k3d, manifiestos Kustomize y overlay local ([§3.5](#fase-final)).
 - `pnpm k8s:up`, `pnpm k8s:seed` y `pnpm k8s:down`.
+- Pendiente antes de separar procesos: hoy solo table-payments arranca sin HTTP con `PROCESS_ROLE=worker` y vacía las trazas al apagarse; el resto de servicios levanta siempre el servidor HTTP (sus workers sí respetan `PROCESS_ROLE`) `[HECHO]`.
 - **Hecho cuando:** `pnpm e2e` pasa contra el despliegue en k3d, y un comercio de pruebas se registra con doble factor y crea un local con mesas en k3d (la condición de «hecho» de M0, con k3d en lugar de staging en AWS).
 
 **Total orientativo:** 16–22 días de trabajo hasta F6, más 2–3 de la fase final `[HIPÓTESIS]`.

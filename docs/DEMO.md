@@ -44,5 +44,6 @@
 | La web QR o el panel dan «Servicio no disponible» | El gateway (:4000) está arrancado pero los servicios (:4101–4109) no, o `.env.local` aún tiene `API_PORT` | `pnpm poc:keys` (migra el puerto y añade las conexiones de cada servicio) y `pnpm dev` |
 | `pnpm db:migrate` pide `pnpm db:reset` | La base de datos local es anterior a MS F6 (línea base nueva) | `pnpm db:reset` una vez (borra los datos locales y carga el seed) |
 | Un servicio no arranca: falta `<SERVICIO>_DATABASE_URL` | `.env.local` anterior a MS F6 (un rol de Postgres por servicio) | `pnpm poc:keys` y `pnpm db:migrate` (crea los roles) |
+| «Demasiadas peticiones» al registrar un comercio | Límite de 5 altas por hora e IP (p. ej. tras varios `pnpm e2e` seguidos) | Espera una hora o, solo en local, borra las claves de Redis `cc:throttle:*` (reinicia todos los límites) |
 | No responde nada en el :4000 | El gateway nginx no está arrancado | `pnpm poc:infra start` (log en `.data/logs/gateway-error.log`) |
 | Postgres o Redis rechazan la conexión, o `poc:infra start` dice que el puerto está ocupado | Otro PostgreSQL o Redis (p. ej. el servicio del sistema) ocupa el 5432/6379 | Para ese servicio (`sudo systemctl disable --now postgresql redis-server`) y vuelve a `pnpm poc:infra start` |
