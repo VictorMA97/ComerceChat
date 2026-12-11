@@ -177,7 +177,7 @@ e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
 ### 3.5 Despliegue mínimo (lo único de DevOps que entra)
 
 **Durante el hito MS** (sin Docker):
-- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. Hoy (F3) existen `apps/api` en `:4100`, `fake-psp` en `:4108` y `fake-pos` en `:4109`.
+- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. Hoy (F4) existen `apps/api` en `:4100`, `realtime` en `:4105`, `audit` en `:4106`, `analytics` en `:4107`, `fake-psp` en `:4108` y `fake-pos` en `:4109`. Quedan `:4101`–`:4104` para identity, merchant-venues, table-payments y loyalty.
 - `pnpm poc:infra install|start|stop|status` (`scripts/poc-infra.mjs`): Postgres + PostGIS, Redis, ElasticMQ (Java), Mailpit y, con `--observability`, Jaeger, como procesos del usuario con los datos en `.data/` y las herramientas descargadas en `.tools/`. En Debian, Ubuntu o WSL instala lo que falte con apt y deja parados los servicios del sistema. También arranca el gateway (nginx) en `127.0.0.1:4000`, que enruta a los servicios del host. `API_BASE_URL` y los BFF no cambian.
 - La CI sigue con los `services:` de GitHub Actions (Postgres 16, Redis 7, ElasticMQ).
 - **Configuración de nginx:** una sola plantilla (`deploy/gateway/default.conf.template`) con los destinos como variables, para servir igual en local y en Kubernetes. En las rutas SSE (`qr/:code/events`, `merchant/events`): `proxy_buffering off` y un `proxy_read_timeout` largo. En los webhooks, el cuerpo pasa intacto, porque la firma se verifica sobre el cuerpo en bruto (ADR-015).
@@ -279,7 +279,19 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 - `fake-psp` y `fake-pos` como servicios; `FakePaymentProvider` y `FakePosConnector` pasan a ser clientes HTTP.
 - **Hecho cuando:** el modo caos (`FAKE_PSP_CHAOS=on`) y la caída simulada de la caja siguen pasando sus tests.
 
-### F4. Servicios periféricos (2–3 días)
+### F4. Servicios periféricos (2–3 días) · ✅ hecha el 11-dic-2026
+
+**Resultado** (rama `ms/f4-perifericos`, un commit por sub-paso):
+- F4.1: `services/audit` (puerto 4106): consume `AuditRecorded.v1` y sirve `/v1/merchant/audit`. Su esquema `audit` tiene su propio trigger de solo inserción (ADR-028); la función de `platform` queda solo para `identity.user_consents`. La API le da los emails de los actores por `POST /v1/internal/merchant-users/emails` (identity). `service-kit` gana `DomainEventsConsumer` (y `DomainEventsModule`): consume la cola de un contexto sin leer ningún outbox, para los servicios que solo reciben eventos; `OutboxRelayService.on` delega en él.
+- F4.2: `services/analytics` (puerto 4107): el modelo de lectura `payment_facts` con `PaymentCaptured.v1` y `PaymentUserAssigned.v1`, y `/v1/merchant/analytics`. El seed carga los pagos históricos con el esquema del servicio.
+- F4.3: `services/realtime` (puerto 4105): los SSE de la mesa y del panel desde el pub/sub de Redis, sin tablas (su `/v1/health` solo comprueba Redis). Resuelve el QR por `GET /v1/internal/venues/qr/:code`, con los mismos errores que la ruta pública, y los locales del comercio por la ruta interna de F3.
+- Migraciones: la API quita los esquemas `audit` (0004) y `analytics` (0005) de su línea base, y cada servicio los crea con las suyas. Las entradas locales anteriores del registro de actividad se pierden; `pnpm db:seed` recarga la analítica.
+- El gateway enruta las rutas de los tres a sus servicios (`pnpm poc:infra start` lo vuelve a generar).
+- Tests de la API: `startServices` (antes `startSimulators`) levanta también los tres servicios en el proceso. El aviso en tiempo real se comprueba con un SSE real contra `realtime`.
+- Como en F3, los servicios usan todavía la `DATABASE_URL` común: el rol de Postgres por servicio ([§3.4](#34-datos)) sigue pendiente.
+- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway: sala «Pagada» en 0,9 s (criterio 5) y registro de actividad del comercio nuevo. En una de cuatro ejecuciones de la integración falló una vez «4 pagadores simultáneos por platos» por tiempo de espera de la caja; no se repitió [INCIERTO: si es carga del equipo o una carrera previa].
+
+**Plan original:**
 - `realtime`, `audit` y `analytics` (modelo de lectura a partir de `PaymentCaptured`).
 - **Hecho cuando:** la sala del panel se actualiza en < 3 s (criterio 5) y el registro de actividad muestra las entradas de todos los servicios.
 

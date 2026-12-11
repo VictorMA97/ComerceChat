@@ -29,7 +29,7 @@ pnpm poc:up
 |---|---|---|
 | Panel del comercio | http://localhost:3001 | `owner@casapepe.test` / `poc1234` + código de `pnpm poc:totp` (también `staff@casapepe.test`, sin doble factor, y `owner@tascadeana.test`). Comercios nuevos: `/registro` |
 | Web QR | http://localhost:3000/t/{código} | Escanea un QR del panel |
-| API + Swagger | http://localhost:4000/docs | A través del gateway nginx; la API escucha en el 4100. OpenAPI en `/docs/openapi.json` |
+| API + Swagger | http://localhost:4000/docs | A través del gateway nginx; la API escucha en el 4100. OpenAPI en `/docs/openapi.json`; cada servicio de `services/` tiene el suyo en su puerto (p. ej. http://localhost:4106/docs) |
 | Mailpit | http://localhost:8025 | OTP y emails (a partir de P4) |
 | ElasticMQ (SQS) | http://localhost:9325 | Colas SQS en local; se usan con `QUEUE_DRIVER=sqs` (ADR-026) |
 | Jaeger (opcional) | http://localhost:16686 | Trazas con `TELEMETRY=on` y `pnpm poc:infra start --observability` (ADR-027) |
@@ -86,7 +86,7 @@ Arranca un túnel HTTPS de Cloudflare (`cloudflared`, que se descarga en `.tools
 | `pnpm db:reset` | **Borra** la base de datos local entera, migra y carga el seed. Necesario una vez si tu base es anterior a la migración F1.6 (un esquema de Postgres por contexto) |
 | `pnpm poc:keys [--force]` | Genera `.env.local` desde `.env.example` |
 | `pnpm poc:tunnel [--stop]` | Túnel HTTPS para abrir la web QR desde el móvil |
-| `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4100/4108/4109 |
+| `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4100/4105–4109 |
 | `pnpm poc:infra install` · `start [--observability]` · `stop` · `status` | Infraestructura local sin Docker: instala lo que falte, la arranca (Jaeger con el flag), la para o muestra su estado |
 | `pnpm poc:totp` | Código actual del doble factor de los OWNER de prueba (ADR-025) |
 | `pnpm e2e` | Recorrido completo en navegador (Playwright). **Recarga los datos de prueba.** La primera vez: `pnpm --filter @comercechat/e2e e2e:install` |
@@ -103,6 +103,9 @@ packages/shared-types  enums y contratos de la API compartidos
 packages/service-kit   núcleo común de los servicios (colas, outbox, auditoría, telemetría…)
 packages/auth-client   guards de sesión · packages/contracts eventos · packages/pos-connectors caja
 deploy/gateway         gateway nginx de la API (:4000)
+services/realtime      avisos en tiempo real por SSE (:4105)
+services/audit         registro de actividad (:4106)
+services/analytics     analítica del panel (:4107)
 services/fake-psp      PSP simulado como servicio aparte (:4108)
 services/fake-pos      software de caja simulado como servicio aparte (:4109)
 ```
