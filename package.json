@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "turbo run dev --concurrency=20",
     "build": "turbo run build",
-    "lint": "turbo run lint",
+    "lint": "turbo run lint && pnpm lint:deps",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:unit": "turbo run test:unit",
@@ -27,10 +27,12 @@
     "poc:stop": "node scripts/poc-stop.mjs",
     "poc:totp": "pnpm --silent --filter @comercechat/identity exec tsx src/auth/poc-mfa.ts",
     "db:reset": "pnpm db:deps && pnpm --filter @comercechat/db-tools db:reset && pnpm db:migrate && pnpm db:seed",
-    "poc:infra": "node scripts/poc-infra.mjs"
+    "poc:infra": "node scripts/poc-infra.mjs",
+    "lint:deps": "depcruise services/*/src packages/*/src --config .dependency-cruiser.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "dependency-cruiser": "^18.7.2",
     "eslint": "^10.13.0",
     "globals": "^17.13.0",
     "husky": "^9.1.7",
