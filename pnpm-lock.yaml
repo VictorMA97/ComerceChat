@@ -1302,6 +1302,49 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@opentelemetry/api@1.9.1)(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  tools/db:
+    dependencies:
+      '@comercechat/analytics':
+        specifier: workspace:*
+        version: link:../../services/analytics
+      '@comercechat/fake-pos':
+        specifier: workspace:*
+        version: link:../../services/fake-pos
+      '@comercechat/identity':
+        specifier: workspace:*
+        version: link:../../services/identity
+      '@comercechat/loyalty':
+        specifier: workspace:*
+        version: link:../../services/loyalty
+      '@comercechat/merchant-venues':
+        specifier: workspace:*
+        version: link:../../services/merchant-venues
+      '@comercechat/service-kit':
+        specifier: workspace:*
+        version: link:../../packages/service-kit
+      '@comercechat/table-payments':
+        specifier: workspace:*
+        version: link:../../services/table-payments
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
 packages:
 
   '@angular-devkit/core@22.2.0':

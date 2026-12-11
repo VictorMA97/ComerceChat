@@ -18,15 +18,15 @@
     "prepare": "husky",
     "db:generate": "pnpm db:deps && pnpm --filter \"./services/*\" db:generate",
     "db:migrate": "pnpm db:deps && pnpm --filter \"./services/*\" db:migrate",
-    "db:seed": "pnpm db:deps && pnpm --filter @comercechat/table-payments db:seed",
-    "db:deps": "turbo run build --filter=./services/*^... --output-logs=errors-only",
+    "db:seed": "pnpm db:deps && pnpm --filter @comercechat/db-tools db:seed",
+    "db:deps": "turbo run build --filter=@comercechat/db-tools^... --output-logs=errors-only",
     "poc:keys": "node scripts/poc-keys.mjs",
     "poc:up": "bash scripts/poc-up.sh",
     "poc:tunnel": "node scripts/poc-tunnel.mjs",
     "e2e": "pnpm --filter @comercechat/e2e e2e",
     "poc:stop": "node scripts/poc-stop.mjs",
     "poc:totp": "pnpm --silent --filter @comercechat/identity exec tsx src/auth/poc-mfa.ts",
-    "db:reset": "pnpm db:deps && pnpm --filter @comercechat/table-payments db:reset && pnpm db:migrate && pnpm db:seed",
+    "db:reset": "pnpm db:deps && pnpm --filter @comercechat/db-tools db:reset && pnpm db:migrate && pnpm db:seed",
     "poc:infra": "node scripts/poc-infra.mjs"
   },
   "devDependencies": {

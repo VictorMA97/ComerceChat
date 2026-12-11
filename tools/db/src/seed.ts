@@ -1,10 +1,15 @@
 // Datos de prueba de la PoC (ARCHITECTURE §16.4). Borra y recrea todo: solo para entornos locales.
+// Escribe en los esquemas de todos los servicios con sus paquetes (tools/db, MS F6).
 // Uso: pnpm db:seed. Crece con cada hito (P2: caja simulada con carta y cuentas abiertas;
 // P4: fidelización, recompensas, promoción «Vuelve y te invitamos», cupones e historial de pagos).
 import { sql } from 'drizzle-orm';
 import { newId, encryptPii, hashPii } from '@comercechat/service-kit';
-import { loadEnv } from '../src/config/env.js';
-// El simulador de caja es un servicio aparte (MS F3); el seed local escribe también sus tablas.
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+// table-payments (MS F6): cuentas abiertas, pagos históricos y cupones, con su configuración.
+import { loadPaymentsEnv } from '@comercechat/table-payments';
+import * as s from '@comercechat/table-payments/schema';
+// analytics (MS F4): los pagos históricos, también en su modelo de lectura.
 import { paymentFacts } from '@comercechat/analytics/schema';
 // identity es un servicio aparte (MS F5): sus usuarios de prueba, con su clave de datos personales.
 import { hashPassword, loadIdentityEnv, POC_TOTP_SECRET } from '@comercechat/identity';
@@ -14,12 +19,11 @@ import { generateShortCode, loadVenuesEnv, qrUrl, signQr } from '@comercechat/me
 import * as ven from '@comercechat/merchant-venues/schema';
 // loyalty también (MS F6): programas, recompensas, promoción, puntos y cupones emitidos.
 import * as lo from '@comercechat/loyalty/schema';
+// El simulador de caja es un servicio aparte (MS F3): su carta y las cuentas abiertas.
 import * as pos from '@comercechat/fake-pos/schema';
 import { FAKE_POS_MENU } from '@comercechat/fake-pos';
-import { createDatabase } from '../src/db/client.js';
-import * as s from '../src/schema/index.js';
 
-const env = loadEnv();
+const env = loadPaymentsEnv();
 const { PII_ENCRYPTION_KEY } = loadIdentityEnv();
 const { QR_HMAC_SECRET } = loadVenuesEnv();
 if (env.NODE_ENV === 'production') throw new Error('El seed no puede ejecutarse en producción');
@@ -94,7 +98,8 @@ const DINERS = [
   { phone: '+34600000003', name: 'Inés' },
 ];
 
-const { db, pool } = createDatabase(env.DATABASE_URL);
+const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+const db = drizzle(pool);
 
 try {
   const passwordHash = await hashPassword(PASSWORD);

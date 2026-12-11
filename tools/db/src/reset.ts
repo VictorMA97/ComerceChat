@@ -1,14 +1,15 @@
-// Borra la base de datos local entera: los esquemas de los contextos, `public` y el historial de
-// migraciones. Hace falta una vez tras F1.6, que sustituyó las migraciones de la PoC por una línea
-// base con un esquema por contexto (ADR-029). Uso: pnpm db:reset (migra y carga el seed después).
-import { loadEnv } from '../config/env.js';
-import { createDatabase } from './client.js';
+// Borra la base de datos local entera: los esquemas de todos los servicios, `public` y los historiales
+// de migraciones. Hace falta una vez en las bases anteriores a una nueva línea base (F1.6 y MS F6,
+// ADR-029). Uso: pnpm db:reset (migra y carga el seed después).
+import pg from 'pg';
+import { loadPaymentsEnv } from '@comercechat/table-payments';
 
-const env = loadEnv();
+const env = loadPaymentsEnv();
 if (env.NODE_ENV === 'production') {
   throw new Error('db:reset borra todos los datos: no se puede ejecutar con NODE_ENV=production');
 }
 const SCHEMAS = [
+  // Anteriores a MS F6: control de migraciones de apps/api y outbox e Idempotency-Key comunes.
   'drizzle',
   'platform',
   'identity',
@@ -20,7 +21,7 @@ const SCHEMAS = [
   'fake_pos',
   'fake_psp',
 ];
-const { pool } = createDatabase(env.DATABASE_URL);
+const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
 try {
   await pool.query(`DROP SCHEMA IF EXISTS ${SCHEMAS.join(', ')} CASCADE`);
   // Las tablas de la PoC anterior a F1.6 y PostGIS estaban en `public`.

@@ -3,6 +3,7 @@ packages:
   - packages/*
   - services/*
   - e2e
+  - tools/*
 allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
