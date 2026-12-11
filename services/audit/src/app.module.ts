@@ -5,11 +5,12 @@ import {
   HealthController,
   RedisModule,
   ThrottlingModule,
+  DatabaseModule,
 } from '@comercechat/service-kit';
 import { MerchantAuditController } from './audit.controller.js';
 import { AuditService } from './audit.service.js';
-import { ENV, loadEnv } from './config/env.js';
-import { DbModule } from './db/db.module.js';
+import { ENV, loadEnv, type Env } from './config/env.js';
+import * as schema from './db/schema.js';
 import { IdentityClient, identityClientProvider } from './identity-client.js';
 
 @Global()
@@ -21,7 +22,13 @@ class ConfigModule {}
  * `AuditRecorded.v1` y sirve el registro de actividad del comercio (ADR-028).
  */
 @Module({
-  imports: [ConfigModule, DbModule, RedisModule, ThrottlingModule, DomainEventsModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule.forRoot({ url: (env: Env) => env.AUDIT_DATABASE_URL, schema }),
+    RedisModule,
+    ThrottlingModule,
+    DomainEventsModule,
+  ],
   controllers: [MerchantAuditController, HealthController],
   providers: [
     AuditService,

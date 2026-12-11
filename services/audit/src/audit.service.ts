@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { DomainEventsConsumer } from '@comercechat/service-kit';
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { DB, type Database } from './db/db.module.js';
+import { DB, type Database } from './db/client.js';
 import { auditLogs } from './db/schema.js';
 
 export type AuditRow = typeof auditLogs.$inferSelect;

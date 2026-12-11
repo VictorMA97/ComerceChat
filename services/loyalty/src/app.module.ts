@@ -11,14 +11,15 @@ import {
   QueueModule,
   RedisModule,
   ThrottlingModule,
+  DatabaseModule,
 } from '@comercechat/service-kit';
 import { PaymentsClient, paymentsClientProvider } from './clients/payments-client.js';
 import { VenuesClient, venuesClientProvider } from './clients/venues-client.js';
-import { ENV, loadEnv } from './config/env.js';
-import { DbModule } from './db/db.module.js';
+import { ENV, loadEnv, type Env } from './config/env.js';
+import * as schema from './schema/index.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
 import { LoyaltyPublicModule } from './public/loyalty-public.module.js';
-import { loyaltyOutboxEvents } from './schema/platform.js';
+import { loyaltyOutboxEvents } from './schema/outbox.js';
 
 @Global()
 @Module({
@@ -44,7 +45,7 @@ class ConfigModule {}
 @Module({
   imports: [
     ConfigModule,
-    DbModule,
+    DatabaseModule.forRoot({ url: (env: Env) => env.LOYALTY_DATABASE_URL, schema }),
     RedisModule,
     ThrottlingModule,
     QueueModule,

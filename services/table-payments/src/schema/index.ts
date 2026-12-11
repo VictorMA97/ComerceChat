@@ -6,4 +6,4 @@ export * from './orders.js';
 export * from './payment-qr.js';
 export * from './payments.js';
 export * from './coupons.js';
-export * from './platform.js';
+export * from './outbox.js';

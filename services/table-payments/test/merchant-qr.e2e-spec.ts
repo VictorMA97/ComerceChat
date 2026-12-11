@@ -3,7 +3,7 @@
 import 'reflect-metadata';
 import { hashPassword } from '@comercechat/identity';
 import { apiPort, identity, issueTableQr, routed, startServices } from './simulators.js';
-import { configureTablePaymentsApp } from '../src/configure-app.js';
+import { configureTablePaymentsApp } from '../src/server.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

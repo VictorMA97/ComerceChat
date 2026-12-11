@@ -5,10 +5,11 @@ import {
   QueueModule,
   RedisModule,
   ThrottlingModule,
+  DatabaseModule,
 } from '@comercechat/service-kit';
 import { AuthModule } from './auth/auth.module.js';
-import { ENV, loadEnv } from './config/env.js';
-import { DbModule } from './db/db.module.js';
+import { ENV, loadEnv, type Env } from './config/env.js';
+import * as schema from './schema/index.js';
 import { identityOutboxEvents } from './schema/outbox.js';
 import { UsersModule } from './users/users.module.js';
 import { VenuesClient, venuesClientProvider } from './venues-client.js';
@@ -28,7 +29,7 @@ class ConfigModule {}
 @Module({
   imports: [
     ConfigModule,
-    DbModule,
+    DatabaseModule.forRoot({ url: (env: Env) => env.IDENTITY_DATABASE_URL, schema }),
     RedisModule,
     ThrottlingModule,
     QueueModule,

@@ -2,7 +2,7 @@
 // QR de cobro de la caja y vista de sala (ROADMAP §2, P3; SPEC §3.3 criterios 2, 3 y 5).
 import 'reflect-metadata';
 import * as posDb from '@comercechat/fake-pos/schema';
-import { configureTablePaymentsApp } from '../src/configure-app.js';
+import { configureTablePaymentsApp } from '../src/server.js';
 process.env.FAKE_PSP_CHAOS = 'on';
 
 import type { INestApplication } from '@nestjs/common';

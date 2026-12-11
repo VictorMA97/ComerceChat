@@ -1,9 +1,14 @@
 import { Global, Module } from '@nestjs/common';
 import { httpMerchantSessionVerifier } from '@comercechat/auth-client';
-import { HealthController, RealtimePublisherModule, RedisModule } from '@comercechat/service-kit';
+import {
+  HealthController,
+  RealtimePublisherModule,
+  RedisModule,
+  DatabaseModule,
+} from '@comercechat/service-kit';
 import { apiClientProviders, PaymentsClient, VenuesClient } from './api-clients.js';
-import { ENV, loadEnv } from './config/env.js';
-import { DbModule } from './db/db.module.js';
+import { ENV, loadEnv, type Env } from './config/env.js';
+import * as schema from './db/schema.js';
 import { FakePosController } from './fake-pos.controller.js';
 import { FakePosService } from './fake-pos.service.js';
 import { FakePosInternalController } from './internal.controller.js';
@@ -17,7 +22,12 @@ class ConfigModule {}
  * TPV» del panel y la interfaz de caja que llama la API. Nunca en producción (ADR-018).
  */
 @Module({
-  imports: [ConfigModule, DbModule, RedisModule, RealtimePublisherModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule.forRoot({ url: (env: Env) => env.FAKE_POS_DATABASE_URL, schema }),
+    RedisModule,
+    RealtimePublisherModule,
+  ],
   controllers: [FakePosController, FakePosInternalController, HealthController],
   providers: [
     FakePosService,

@@ -23,7 +23,7 @@ import { and, asc, desc, eq, gt, inArray, or } from 'drizzle-orm';
 import { AppError } from '@comercechat/service-kit';
 import { PaymentsClient, VenuesClient } from './api-clients.js';
 import { RealtimePublisher } from '@comercechat/service-kit';
-import { DB, type Database } from './db/db.module.js';
+import { DB, type Database } from './db/client.js';
 import {
   fakePosBillItems,
   fakePosBills,

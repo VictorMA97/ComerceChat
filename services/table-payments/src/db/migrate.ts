@@ -2,17 +2,12 @@
 // rol, que solo es dueño de ese esquema (MIGRACION §3.4).
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrateSchema } from '@comercechat/service-kit/db';
-import pg from 'pg';
+import { runServiceMigrations } from '@comercechat/service-kit/db';
 import { loadEnv } from '../config/env.js';
 
-const pool = new pg.Pool({ connectionString: loadEnv().TABLE_PAYMENTS_DATABASE_URL });
-try {
-  const applied = await migrateSchema(pool, {
-    migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
-    schema: 'payments',
-  });
-  console.log(`Migraciones del servicio table-payments aplicadas (${applied} nuevas).`);
-} finally {
-  await pool.end();
-}
+await runServiceMigrations({
+  service: 'table-payments',
+  url: loadEnv().TABLE_PAYMENTS_DATABASE_URL,
+  schema: 'payments',
+  migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
+});

@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import * as auditDb from '@comercechat/audit/schema';
 import { AuthService, hashPassword, totp } from '@comercechat/identity';
 import { apiPort, audit, fakePos, routed, startServices } from './simulators.js';
-import { configureTablePaymentsApp } from '../src/configure-app.js';
+import { configureTablePaymentsApp } from '../src/server.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';

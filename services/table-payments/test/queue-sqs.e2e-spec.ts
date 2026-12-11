@@ -2,7 +2,7 @@
 // cobro completo pasando por las tres colas de trabajo (webhook simulado, eventos del PSP, outbox).
 import 'reflect-metadata';
 import * as pos from '@comercechat/fake-pos/schema';
-import { configureTablePaymentsApp } from '../src/configure-app.js';
+import { configureTablePaymentsApp } from '../src/server.js';
 import { GetQueueUrlCommand, ReceiveMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';

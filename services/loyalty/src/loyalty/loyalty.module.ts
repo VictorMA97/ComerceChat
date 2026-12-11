@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { IdempotencyModule } from '@comercechat/service-kit';
-import { loyaltyIdempotencyKeys } from '../schema/platform.js';
+import { loyaltyIdempotencyKeys } from '../schema/outbox.js';
 import { CouponIssuer } from './coupon-issuer.service.js';
 import { LoyaltyMeController } from './loyalty-me.controller.js';
 import { LoyaltyService } from './loyalty.service.js';

@@ -1,7 +1,7 @@
 // Flujo de pago de P2 de extremo a extremo con Postgres, Redis y colas reales (ROADMAP §2, P2).
 import 'reflect-metadata';
 import * as pos from '@comercechat/fake-pos/schema';
-import { configureTablePaymentsApp } from '../src/configure-app.js';
+import { configureTablePaymentsApp } from '../src/server.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { and, eq } from 'drizzle-orm';

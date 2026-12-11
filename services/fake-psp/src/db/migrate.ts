@@ -2,17 +2,12 @@
 // rol, que solo es dueño de ese esquema (MIGRACION §3.4).
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrateSchema } from '@comercechat/service-kit/db';
-import pg from 'pg';
+import { runServiceMigrations } from '@comercechat/service-kit/db';
 import { loadEnv } from '../config/env.js';
 
-const pool = new pg.Pool({ connectionString: loadEnv().FAKE_PSP_DATABASE_URL });
-try {
-  const applied = await migrateSchema(pool, {
-    migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
-    schema: 'fake_psp',
-  });
-  console.log(`Migraciones del servicio fake-psp aplicadas (${applied} nuevas).`);
-} finally {
-  await pool.end();
-}
+await runServiceMigrations({
+  service: 'fake-psp',
+  url: loadEnv().FAKE_PSP_DATABASE_URL,
+  schema: 'fake_psp',
+  migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
+});

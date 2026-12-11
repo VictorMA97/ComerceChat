@@ -1,8 +1,17 @@
-import { Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { configureTablePaymentsApp } from './configure-app.js';
+import { type INestApplication, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { configureApp } from '@comercechat/service-kit';
 import { AppModule } from './app.module.js';
 import type { Env } from './config/env.js';
+
+/** Configuración HTTP común del servicio (servidor y tests, que lo levantan en proceso). */
+export function configureTablePaymentsApp(app: INestApplication, env: Env): void {
+  configureApp(app, env, {
+    title: 'ComerceChat · table-payments',
+    description:
+      'Cuenta de la mesa, reparto, pago, QR de cobro y cupones (ARCHITECTURE §11). Errores en formato RFC 9457. Se llama a través del gateway.',
+  });
+}
 
 /** Módulo raíz que, al apagar la app (SIGTERM en ECS), vacía las trazas pendientes. */
 function rootModule(stopTelemetry: () => Promise<void>) {

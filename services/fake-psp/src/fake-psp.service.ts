@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import { AppError, randomBase62, QueueName, QueueService } from '@comercechat/service-kit';
 import { ENV, type Env } from './config/env.js';
-import { DB, type Database } from './db/db.module.js';
+import { DB, type Database } from './db/client.js';
 import { fakePspSessions } from './db/schema.js';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 
