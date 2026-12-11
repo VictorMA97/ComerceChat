@@ -52,6 +52,31 @@ describe('parseEnv', () => {
     ).toEqual([expect.stringMatching(/SQS_CREATE_QUEUES=on/)]);
   });
 
+  it('en producción exige las direcciones de los servicios a los que llama', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'stripe',
+      POS_CONNECTOR: 'manual',
+      QUEUE_DRIVER: 'sqs',
+    };
+    expect(() => parseEnv({ ...prod, LOYALTY_INTERNAL_URL: 'http://loyalty:4104' })).toThrow(
+      /Faltan las direcciones de otros servicios: IDENTITY_INTERNAL_URL, VENUES_INTERNAL_URL\./,
+    );
+    const urls = {
+      IDENTITY_INTERNAL_URL: 'http://identity:4101',
+      VENUES_INTERNAL_URL: 'http://venues:4102',
+      LOYALTY_INTERNAL_URL: 'http://loyalty:4104',
+    };
+    expect(() => parseEnv({ ...prod, ...urls })).not.toThrow(/Faltan las direcciones/);
+  });
+
+  it('fuera de producción usa localhost y no declara servicios que no llama', () => {
+    const env = parseEnv({ ...base, NODE_ENV: 'development' });
+    expect(env.VENUES_INTERNAL_URL).toBe('http://localhost:4102');
+    expect('PAYMENTS_INTERNAL_URL' in env).toBe(false);
+  });
+
   it('exige secretos de al menos 32 caracteres', () => {
     expect(() => parseEnv({ ...base, PAYMENT_STATUS_SECRET: 'corto' })).toThrow(
       /PAYMENT_STATUS_SECRET/,

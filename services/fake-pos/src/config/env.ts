@@ -3,15 +3,24 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 // Subruta sin Nest: main.ts carga esta configuración antes de arrancar la telemetría (ADR-027).
-import { baseEnvSchema } from '@comercechat/service-kit/config';
+import { baseEnvSchema, internalUrls } from '@comercechat/service-kit/config';
 import { z } from 'zod';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
+/**
+ * Servicios a los que llama por /v1/internal/* (`internalUrls`, service-kit): sesiones; locales y
+ * mesas; QR de cobro.
+ */
+const INTERNAL_URLS = [
+  'IDENTITY_INTERNAL_URL',
+  'VENUES_INTERNAL_URL',
+  'PAYMENTS_INTERNAL_URL',
+] as const;
+
 /** Configuración del software de caja simulado: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
-  // Los QR de cobro se piden a table-payments (`PAYMENTS_INTERNAL_URL`) y los locales y las mesas a
-  // merchant-venues (`VENUES_INTERNAL_URL`), ambas en la configuración base.
+  ...internalUrls(INTERNAL_URLS),
   FAKE_POS_PORT: z.coerce.number().int().positive().default(4109),
   /** Conexión con el rol del servicio (cc_fake_pos), dueño solo de su esquema (MIGRACION §3.4). */
   FAKE_POS_DATABASE_URL: z.string().url(),

@@ -42,19 +42,22 @@ export class HttpUserSessionVerifier implements UserSessionVerifier {
   }
 }
 
-const identityClient = (env: Env) =>
+/** Lo que necesitan estos proveedores: el servicio debe declarar `internalUrls(['IDENTITY_INTERNAL_URL'])`. */
+type IdentityEnv = Pick<Env, 'INTERNAL_SERVICE_SECRET'> & { IDENTITY_INTERNAL_URL: string };
+
+const identityClient = (env: IdentityEnv) =>
   new InternalHttpClient('identity', env.IDENTITY_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET);
 
 /** Sesiones del panel validadas en identity (`IDENTITY_INTERNAL_URL`): para los `providers`. */
 export const httpMerchantSessionVerifier: Provider = {
   provide: MERCHANT_SESSION_VERIFIER,
   inject: [ENV],
-  useFactory: (env: Env) => new HttpMerchantSessionVerifier(identityClient(env)),
+  useFactory: (env: IdentityEnv) => new HttpMerchantSessionVerifier(identityClient(env)),
 };
 
 /** Sesiones del comensal validadas en identity (`IDENTITY_INTERNAL_URL`): para los `providers`. */
 export const httpUserSessionVerifier: Provider = {
   provide: USER_SESSION_VERIFIER,
   inject: [ENV],
-  useFactory: (env: Env) => new HttpUserSessionVerifier(identityClient(env)),
+  useFactory: (env: IdentityEnv) => new HttpUserSessionVerifier(identityClient(env)),
 };

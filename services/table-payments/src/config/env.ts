@@ -5,6 +5,8 @@ import { config as loadDotenv } from 'dotenv';
 // Subruta sin Nest: main.ts carga esta configuración antes de arrancar la telemetría (ADR-027).
 import {
   baseEnvSchema,
+  internalUrls,
+  missingInternalUrls,
   baseProductionViolations,
   secret,
   webQrBaseUrlReader,
@@ -18,8 +20,19 @@ const SIMULATED_VALUES = new Set(['fake', 'console', 'local']);
 // OTP_SENDER y AUTH_PROVIDER son de identity desde MS F5 (services/identity).
 const PROVIDER_SELECTORS = ['PAYMENT_PROVIDER', 'POS_CONNECTOR', 'STORAGE_DRIVER'] as const;
 
+/**
+ * Servicios a los que llama por /v1/internal/* (`internalUrls`, service-kit): sesiones; comercios,
+ * locales, mesas y QR; puntos del justificante.
+ */
+const INTERNAL_URLS = [
+  'IDENTITY_INTERNAL_URL',
+  'VENUES_INTERNAL_URL',
+  'LOYALTY_INTERNAL_URL',
+] as const;
+
 /** Configuración de table-payments: la común a todos los servicios (`baseEnvSchema`, service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
+  ...internalUrls(INTERNAL_URLS),
   /** Puerto HTTP del servicio. Se le llama a través del gateway (:4000, ADR-030). */
   TABLE_PAYMENTS_PORT: z.coerce.number().int().positive().default(4103),
   /** Conexión con el rol del servicio (cc_payments), dueño solo de su esquema (MIGRACION §3.4). */
@@ -90,7 +103,10 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
   }
   const env = result.data;
   if (env.NODE_ENV === 'production') {
-    const violations = productionViolations(env);
+    const violations = [
+      ...productionViolations(env),
+      ...missingInternalUrls(INTERNAL_URLS, source),
+    ];
     if (violations.length > 0) throw new Error(violations.join('\n'));
   }
   return env;
