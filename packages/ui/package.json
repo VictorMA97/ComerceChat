@@ -1,0 +1,27 @@
+{
+  "name": "@comercechat/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./live-refresh": {
+      "types": "./dist/live-refresh.d.ts",
+      "default": "./dist/live-refresh.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "peerDependencies": {
+    "next": "^16.4.5",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "next": "^16.4.5",
+    "react": "^19.3.1",
+    "typescript": "~5.9.3"
+  }
+}

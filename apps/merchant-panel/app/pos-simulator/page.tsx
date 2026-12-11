@@ -1,7 +1,7 @@
 import type { FakePosState } from '@comercechat/shared-types';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { LiveRefresh } from '@/components/live-refresh';
+import { LiveRefresh } from '@comercechat/ui/live-refresh';
 import { Nav } from '@/components/nav';
 import { api, isUnauthenticated, SESSION_COOKIE } from '@/lib/api';
 import { addItem, closeBill, removeItem, setHealth } from './actions';

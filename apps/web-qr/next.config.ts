@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
     '*.trycloudflare.com',
     ...(publicHost && publicHost !== 'localhost' ? [publicHost] : []),
   ],
-  transpilePackages: ['@comercechat/shared-types', '@comercechat/api-client'],
+  transpilePackages: ['@comercechat/shared-types', '@comercechat/api-client', '@comercechat/ui'],
   turbopack: { root: repoRoot },
 };
 

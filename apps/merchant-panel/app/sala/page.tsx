@@ -1,5 +1,5 @@
 import type { FloorTableStatus, FloorView } from '@comercechat/shared-types';
-import { LiveRefresh } from '@/components/live-refresh';
+import { LiveRefresh } from '@comercechat/ui/live-refresh';
 import { Nav } from '@/components/nav';
 import { apiOrLogin } from '@/lib/session';
 
