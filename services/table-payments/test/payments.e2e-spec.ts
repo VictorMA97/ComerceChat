@@ -8,7 +8,8 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
-import { DB, type Database } from '../src/db/client.js';
+import type { Database } from '../src/db/client.js';
+import { adminDb } from './admin-db.js';
 import * as s from '../src/schema/index.js';
 import * as ven from '@comercechat/merchant-venues/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
@@ -81,7 +82,7 @@ describe('Pago de la cuenta de una mesa (E2E)', () => {
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureTablePaymentsApp(app, env);
     await app.listen(apiPort());
-    db = app.get<Database>(DB);
+    db = adminDb();
 
     const [m] = await db
       .insert(ven.merchants)

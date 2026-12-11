@@ -17,7 +17,7 @@
     "format:check": "prettier --check .",
     "prepare": "husky",
     "db:generate": "pnpm db:deps && pnpm --filter \"./services/*\" db:generate",
-    "db:migrate": "pnpm db:deps && pnpm --filter \"./services/*\" db:migrate",
+    "db:migrate": "pnpm db:deps && pnpm --filter @comercechat/db-tools db:roles && pnpm --filter \"./services/*\" db:migrate",
     "db:seed": "pnpm db:deps && pnpm --filter @comercechat/db-tools db:seed",
     "db:deps": "turbo run build --filter=@comercechat/db-tools^... --output-logs=errors-only",
     "poc:keys": "node scripts/poc-keys.mjs",

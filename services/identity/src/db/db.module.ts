@@ -11,7 +11,7 @@ const DB_HANDLE = Symbol('DB_HANDLE');
     {
       provide: DB_HANDLE,
       inject: [ENV],
-      useFactory: (env: Env) => createDatabase(env.DATABASE_URL),
+      useFactory: (env: Env) => createDatabase(env.IDENTITY_DATABASE_URL),
     },
     {
       provide: DB,

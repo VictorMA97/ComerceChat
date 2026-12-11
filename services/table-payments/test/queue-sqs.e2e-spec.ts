@@ -11,7 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { QueueName, SqsTransport } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
-import { DB, type Database } from '../src/db/client.js';
+import type { Database } from '../src/db/client.js';
+import { adminDb } from './admin-db.js';
 import * as s from '../src/schema/index.js';
 import * as ven from '@comercechat/merchant-venues/schema';
 import { apiPort, fakePsp, issueTableQr, routed, startServices } from './simulators.js';
@@ -134,7 +135,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureTablePaymentsApp(app, env);
     await app.listen(apiPort());
-    db = app.get<Database>(DB);
+    db = adminDb();
 
     const [m] = await db
       .insert(ven.merchants)

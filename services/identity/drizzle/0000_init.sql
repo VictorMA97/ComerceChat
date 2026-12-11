@@ -1,7 +1,6 @@
--- Corregido a mano (ADR-019): el migrador crea el esquema antes, para su tabla de control
--- (migrationsSchema: identity), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "identity";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "identity" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
 CREATE TYPE "identity"."consent_type" AS ENUM('TERMS', 'MKT_PLATFORM', 'SHARE_WITH_MERCHANT');--> statement-breakpoint
 CREATE TYPE "identity"."merchant_user_role" AS ENUM('OWNER', 'MANAGER', 'STAFF');--> statement-breakpoint
 CREATE TYPE "identity"."user_status" AS ENUM('ACTIVE', 'BLOCKED', 'DELETED');--> statement-breakpoint

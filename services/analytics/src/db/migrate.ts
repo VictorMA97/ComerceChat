@@ -1,18 +1,18 @@
-// Aplica las migraciones del servicio analytics (esquema analytics, con su propia tabla de control).
+// Aplica las migraciones del servicio analytics (esquema analytics, con su propia tabla de control) con su
+// rol, que solo es dueño de ese esquema (MIGRACION §3.4).
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { migrateSchema } from '@comercechat/service-kit/db';
 import pg from 'pg';
 import { loadEnv } from '../config/env.js';
 
-const pool = new pg.Pool({ connectionString: loadEnv().DATABASE_URL });
+const pool = new pg.Pool({ connectionString: loadEnv().ANALYTICS_DATABASE_URL });
 try {
-  await migrate(drizzle(pool), {
+  const applied = await migrateSchema(pool, {
     migrationsFolder: join(dirname(fileURLToPath(import.meta.url)), '../../drizzle'),
-    migrationsSchema: 'analytics',
+    schema: 'analytics',
   });
-  console.log('Migraciones del servicio analytics aplicadas.');
+  console.log(`Migraciones del servicio analytics aplicadas (${applied} nuevas).`);
 } finally {
   await pool.end();
 }

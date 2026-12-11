@@ -1,7 +1,6 @@
--- Corregido a mano (ADR-019): el migrador crea el esquema antes, para su tabla de control
--- (migrationsSchema: fake_psp), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "fake_psp";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "fake_psp" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
 CREATE TABLE "fake_psp"."fake_psp_sessions" (
 	"id" text PRIMARY KEY NOT NULL,
 	"payment_id" uuid NOT NULL,

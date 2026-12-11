@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv, productionViolations } from './env.js';
 
 const base = {
-  DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+  TABLE_PAYMENTS_DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
   WEB_QR_BASE_URL: 'http://localhost:3000',
   MERCHANT_PANEL_BASE_URL: 'http://localhost:3001',

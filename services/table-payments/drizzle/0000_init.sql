@@ -1,9 +1,8 @@
 -- Línea base de table-payments como servicio (MS F6, MIGRACION §3.4): sustituye a las 0000–0008 de
 -- apps/api. Su outbox y sus Idempotency-Key pasan de `platform` (que desaparece) a su esquema.
--- Corregido a mano: el migrador crea el esquema antes, para su tabla de control (migrationsSchema:
--- payments), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "payments";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "payments" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
 CREATE TYPE "payments"."allocation_status" AS ENUM('RESERVED', 'PAID', 'RELEASED');--> statement-breakpoint
 CREATE TYPE "payments"."order_source" AS ENUM('QR', 'POS', 'COUNTER');--> statement-breakpoint
 CREATE TYPE "payments"."order_status" AS ENUM('OPEN', 'SENT', 'IN_PREPARATION', 'SERVED', 'PAID', 'CANCELLED');--> statement-breakpoint

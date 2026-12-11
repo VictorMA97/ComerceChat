@@ -1,7 +1,6 @@
--- Corregido a mano (ADR-019): el migrador crea el esquema antes, para su tabla de control
--- (migrationsSchema: loyalty), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "loyalty";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "loyalty" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
 CREATE TABLE "loyalty"."coupon_issuances" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"merchant_id" uuid NOT NULL,

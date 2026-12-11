@@ -17,6 +17,8 @@ const envLocalFile = join(repoRoot, '.env.local');
 /** Configuración del servicio merchant-venues: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   MERCHANT_VENUES_PORT: z.coerce.number().int().positive().default(4102),
+  /** Conexión con el rol del servicio (cc_venues), dueño solo de su esquema (MIGRACION §3.4). */
+  MERCHANT_VENUES_DATABASE_URL: z.string().url(),
   /** Simulador de caja (MS F3): enlaza las mesas nuevas con las suyas (`linkNewTables`). */
   FAKE_POS_URL: z.string().url().default('http://localhost:4109'),
   WEB_QR_BASE_URL: z.string().url(),

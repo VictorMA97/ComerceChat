@@ -5,7 +5,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/schema/index.ts',
   out: './drizzle',
-  dbCredentials: { url: loadEnv().DATABASE_URL },
+  dbCredentials: { url: loadEnv().MERCHANT_VENUES_DATABASE_URL },
   schemaFilter: ['venues'],
   migrations: { schema: 'venues' },
   // PostGIS crea tablas propias (spatial_ref_sys); no deben aparecer en las migraciones.

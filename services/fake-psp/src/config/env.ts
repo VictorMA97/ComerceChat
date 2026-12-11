@@ -11,6 +11,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del PSP simulado: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   FAKE_PSP_PORT: z.coerce.number().int().positive().default(4108),
+  /** Conexión con el rol del servicio (cc_fake_psp), dueño solo de su esquema (MIGRACION §3.4). */
+  FAKE_PSP_DATABASE_URL: z.string().url(),
   FAKE_PSP_WEBHOOK_SECRET: secret,
   /** Modo caos: webhooks retrasados, duplicados y desordenados (ARCHITECTURE §16.3). */
   FAKE_PSP_CHAOS: z.enum(['on', 'off']).default('off'),

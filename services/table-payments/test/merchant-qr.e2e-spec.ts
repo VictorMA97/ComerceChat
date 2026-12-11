@@ -9,7 +9,7 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
-import { DB, type Database } from '../src/db/client.js';
+import { adminDb } from './admin-db.js';
 import * as ven from '@comercechat/merchant-venues/schema';
 import * as idn from '@comercechat/identity/schema';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
@@ -33,7 +33,7 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
     // Servidor escuchando en un puerto efímero: evita que supertest abra y cierre uno por petición.
     await app.listen(apiPort());
 
-    const db = app.get<Database>(DB);
+    const db = adminDb();
     const passwordHash = await hashPassword('secreto123');
     await db.transaction(async (tx) => {
       const [m] = await tx

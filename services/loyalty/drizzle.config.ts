@@ -5,7 +5,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/schema/index.ts',
   out: './drizzle',
-  dbCredentials: { url: loadEnv().DATABASE_URL },
+  dbCredentials: { url: loadEnv().LOYALTY_DATABASE_URL },
   schemaFilter: ['loyalty'],
   migrations: { schema: 'loyalty' },
   strict: true,

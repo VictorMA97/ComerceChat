@@ -14,7 +14,7 @@ export { DB };
     {
       provide: PG_POOL,
       inject: [ENV],
-      useFactory: (env: Env) => new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 }),
+      useFactory: (env: Env) => new pg.Pool({ connectionString: env.AUDIT_DATABASE_URL, max: 5 }),
     },
     { provide: DB, inject: [PG_POOL], useFactory: (pool: pg.Pool) => drizzle(pool, { schema }) },
   ],

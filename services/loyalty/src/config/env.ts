@@ -11,6 +11,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio loyalty: la común (service-kit) más su puerto. */
 const envSchema = baseEnvSchema.extend({
   LOYALTY_PORT: z.coerce.number().int().positive().default(4104),
+  /** Conexión con el rol del servicio (cc_loyalty), dueño solo de su esquema (MIGRACION §3.4). */
+  LOYALTY_DATABASE_URL: z.string().url(),
 });
 
 export type Env = z.infer<typeof envSchema>;

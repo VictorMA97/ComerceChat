@@ -22,6 +22,8 @@ const PROVIDER_SELECTORS = ['PAYMENT_PROVIDER', 'POS_CONNECTOR', 'STORAGE_DRIVER
 const envSchema = baseEnvSchema.extend({
   /** Puerto HTTP del servicio. Se le llama a través del gateway (:4000, ADR-030). */
   TABLE_PAYMENTS_PORT: z.coerce.number().int().positive().default(4103),
+  /** Conexión con el rol del servicio (cc_payments), dueño solo de su esquema (MIGRACION §3.4). */
+  TABLE_PAYMENTS_DATABASE_URL: z.string().url(),
   /** URL pública de la API (el gateway): la usan los webhooks del PSP simulado. */
   API_BASE_URL: z.string().url().default('http://localhost:4000'),
   /** Simuladores como servicios aparte (MS F3): sus rutas /v1/internal/*. */

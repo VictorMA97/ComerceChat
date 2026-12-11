@@ -13,7 +13,6 @@ export const secret = z
  */
 export const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
   /** all = HTTP + workers en el mismo proceso (PoC); http / worker para separarlos (ARCHITECTURE §2). */
   PROCESS_ROLE: z.enum(['all', 'http', 'worker']).default('all'),

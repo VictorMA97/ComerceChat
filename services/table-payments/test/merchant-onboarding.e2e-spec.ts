@@ -11,7 +11,8 @@ import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
-import { DB, type Database } from '../src/db/client.js';
+import type { Database } from '../src/db/client.js';
+import { adminDb } from './admin-db.js';
 import * as idn from '@comercechat/identity/schema';
 
 describe('M0: registro del comercio con doble factor y alta de local y mesas (E2E)', () => {
@@ -33,7 +34,7 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
     app = moduleRef.createNestApplication({ logger: false });
     configureTablePaymentsApp(app, env);
     await app.listen(apiPort());
-    db = app.get<Database>(DB);
+    db = adminDb();
   });
 
   afterAll(async () => {

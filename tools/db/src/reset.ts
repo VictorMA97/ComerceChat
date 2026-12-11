@@ -3,6 +3,7 @@
 // ADR-029). Uso: pnpm db:reset (migra y carga el seed después).
 import pg from 'pg';
 import { loadPaymentsEnv } from '@comercechat/table-payments';
+import { adminDatabaseUrl } from './admin-url.js';
 
 const env = loadPaymentsEnv();
 if (env.NODE_ENV === 'production') {
@@ -21,7 +22,7 @@ const SCHEMAS = [
   'fake_pos',
   'fake_psp',
 ];
-const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+const pool = new pg.Pool({ connectionString: adminDatabaseUrl() });
 try {
   await pool.query(`DROP SCHEMA IF EXISTS ${SCHEMAS.join(', ')} CASCADE`);
   // Las tablas de la PoC anterior a F1.6 y PostGIS estaban en `public`.

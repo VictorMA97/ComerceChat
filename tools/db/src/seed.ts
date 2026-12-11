@@ -8,6 +8,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 // table-payments (MS F6): cuentas abiertas, pagos históricos y cupones, con su configuración.
 import { loadPaymentsEnv } from '@comercechat/table-payments';
+import { adminDatabaseUrl } from './admin-url.js';
 import * as s from '@comercechat/table-payments/schema';
 // analytics (MS F4): los pagos históricos, también en su modelo de lectura.
 import { paymentFacts } from '@comercechat/analytics/schema';
@@ -98,7 +99,8 @@ const DINERS = [
   { phone: '+34600000003', name: 'Inés' },
 ];
 
-const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+// Con el administrador: el seed escribe en los esquemas de todos los servicios.
+const pool = new pg.Pool({ connectionString: adminDatabaseUrl() });
 const db = drizzle(pool);
 
 try {

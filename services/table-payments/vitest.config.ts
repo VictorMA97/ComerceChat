@@ -22,7 +22,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['test/**/*.e2e-spec.ts'],
-          setupFiles: ['test/setup-ports.ts'],
+          setupFiles: ['test/setup-ports.ts', 'test/setup-admin-db.ts'],
         },
       },
     ],
