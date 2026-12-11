@@ -1,25 +1,25 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { DomainEventsConsumer } from '@comercechat/service-kit';
 import { and, desc, eq, lt } from 'drizzle-orm';
-import { DB, type Database } from '../db/client.js';
-import { OutboxRelayService } from '@comercechat/service-kit';
-import { auditLogs } from './schema/audit.js';
+import { DB, type Database } from './db/db.module.js';
+import { auditLogs } from './db/schema.js';
 
 export type AuditRow = typeof auditLogs.$inferSelect;
 
 /**
  * Registro de auditoría de solo inserción (ADR-028): la base de datos rechaza UPDATE y DELETE. Las
- * entradas llegan de todos los contextos por `AuditRecorded.v1` (ADR-029); se insertan con su id,
+ * entradas llegan de todos los servicios por `AuditRecorded.v1` (ADR-029); se insertan con su id,
  * así que un evento repetido no duplica nada.
  */
 @Injectable()
 export class AuditService implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Database,
-    private readonly relay: OutboxRelayService,
+    private readonly events: DomainEventsConsumer,
   ) {}
 
   onModuleInit(): void {
-    this.relay.on('audit', 'AuditRecorded.v1', async ({ payload: { entryId, at, ...entry } }) => {
+    this.events.on('audit', 'AuditRecorded.v1', async ({ payload: { entryId, at, ...entry } }) => {
       await this.db
         .insert(auditLogs)
         .values({ ...entry, id: entryId, createdAt: new Date(at) })

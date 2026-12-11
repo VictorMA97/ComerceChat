@@ -10,7 +10,7 @@ import type { AuditEntryView, AuditPage } from '@comercechat/shared-types';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { AuditService } from './audit.service.js';
-import { IdentityDirectory } from '../identity/public/identity-directory.js';
+import { IdentityClient } from './identity-client.js';
 
 class AuditQueryDto {
   @ApiProperty({ required: false, description: 'Cursor: id de la última entrada recibida' })
@@ -42,7 +42,7 @@ export function maskIp(ip: string | null): string | null {
 @Controller('merchant/audit')
 export class MerchantAuditController {
   constructor(
-    private readonly identity: IdentityDirectory,
+    private readonly identity: IdentityClient,
     private readonly audit: AuditService,
   ) {}
 

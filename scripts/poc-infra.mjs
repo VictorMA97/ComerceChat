@@ -436,7 +436,7 @@ async function startGateway() {
     TABLE_PAYMENTS_URL: api,
     LOYALTY_URL: api,
     REALTIME_URL: api,
-    AUDIT_URL: api,
+    AUDIT_URL: 'http://127.0.0.1:4106',
     ANALYTICS_URL: api,
     FAKE_PSP_URL: 'http://127.0.0.1:4108',
     FAKE_POS_URL: 'http://127.0.0.1:4109',

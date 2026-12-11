@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AnalyticsModule } from './analytics/analytics.module.js';
-import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './identity/auth/auth.module.js';
 import {
   HealthController,
@@ -34,7 +33,6 @@ import { VenuesModule } from './merchant-venues/venues/venues.module.js';
     QueueModule,
     RealtimePublisherModule,
     RealtimeModule,
-    AuditModule,
     OutboxModule,
     AuthModule,
     VenuesPublicModule,

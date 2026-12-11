@@ -1,8 +1,13 @@
-import { auditSchema } from './pg-schema.js';
-import { index, jsonb, text, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id } from '@comercechat/service-kit/db';
 
-/** Registro de auditoría de solo-inserción. */
+/** Esquema de Postgres del servicio audit (ADR-029). Solo este servicio usa sus tablas. */
+export const auditSchema = pgSchema('audit');
+
+/**
+ * Registro de auditoría de solo inserción (ADR-028): la base de datos rechaza UPDATE y DELETE. Las
+ * entradas llegan de todos los servicios por `AuditRecorded.v1`.
+ */
 export const auditLogs = auditSchema.table(
   'audit_logs',
   {

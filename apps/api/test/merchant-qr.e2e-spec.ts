@@ -1,7 +1,7 @@
 // Prueba E2E contra Postgres y Redis reales (DATABASE_URL / REDIS_URL de .env.local).
 // Crea su propio comercio con emails únicos, así que no interfiere con los datos de `pnpm db:seed`.
 import 'reflect-metadata';
-import { apiPort, startSimulators } from './simulators.js';
+import { apiPort, startServices } from './simulators.js';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -25,7 +25,7 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
   let shortCode: string;
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const env = loadEnv();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication({ logger: false });

@@ -1,6 +1,7 @@
 // Regresiones de la auditoría de seguridad: OTP atómico, límites de peticiones, sesiones revocables,
 // validación de objetos anidados, cupones con la reserva caducada e importe del webhook.
 import 'reflect-metadata';
+import { auditLogs } from '@comercechat/audit/schema';
 import * as pos from '@comercechat/fake-pos/schema';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
@@ -15,7 +16,7 @@ import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
-import { apiPort, startSimulators } from './simulators.js';
+import { apiPort, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
@@ -107,7 +108,7 @@ describe('Seguridad (E2E)', () => {
   };
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(OTP_SENDER)
       .useValue({ send: async (p: string, c: string) => void codes.set(p, c) })
@@ -228,7 +229,7 @@ describe('Seguridad (E2E)', () => {
       expect(r.status).toBe(429);
       expect(r.body.code).toBe('LOGIN_LOCKED');
       // En la auditoría no queda el email en claro: ni en audit_logs ni en los eventos que la llevan.
-      const audits = await db.select().from(s.auditLogs);
+      const audits = await db.select().from(auditLogs);
       expect(JSON.stringify(audits)).not.toContain(u.email);
       const pending = await db
         .select()

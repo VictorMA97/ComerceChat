@@ -15,7 +15,7 @@ import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 import { fakePspSessions } from '@comercechat/fake-psp';
-import { apiPort, fakePsp, startSimulators } from './simulators.js';
+import { apiPort, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
@@ -90,7 +90,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     http()[method](path).set('authorization', `Bearer ${userToken}`);
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const env = loadEnv();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(OTP_SENDER)

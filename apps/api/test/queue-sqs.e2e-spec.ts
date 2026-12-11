@@ -14,7 +14,7 @@ import { QueueName, SqsTransport } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { apiPort, fakePsp, startSimulators } from './simulators.js';
+import { apiPort, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 
 // Cada fichero de test corre en su propio proceso: el entorno se lee al crear la app.
@@ -128,7 +128,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
   let simulators: { close: () => Promise<void> } | undefined;
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const env = loadEnv();
     expect(env.QUEUE_DRIVER).toBe('sqs');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

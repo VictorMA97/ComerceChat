@@ -12,7 +12,7 @@ import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
-import { apiPort, fakePsp, startSimulators } from './simulators.js';
+import { apiPort, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 
 const suffix = Date.now().toString(36);
@@ -76,7 +76,7 @@ describe('Pago de la cuenta de una mesa (E2E)', () => {
   const receipt = (id: string, token: string) => http().get(`/v1/payments/${id}?t=${token}`);
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const env = loadEnv();
     expect(env.QUEUE_PREFIX).toMatch(/^cc-test-/);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

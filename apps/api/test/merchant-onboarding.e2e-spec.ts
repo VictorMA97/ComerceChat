@@ -1,6 +1,7 @@
 // M0: un comercio se registra con doble factor y crea un local con mesas (ROADMAP §3, ADR-025).
 import 'reflect-metadata';
-import { apiPort, fakePos, startSimulators } from './simulators.js';
+import * as auditDb from '@comercechat/audit/schema';
+import { apiPort, audit, fakePos, startServices } from './simulators.js';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -28,7 +29,7 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
   let recoveryCodes: string[];
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const env = loadEnv();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication({ logger: false });
@@ -264,7 +265,7 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
       const all: Entry[] = [];
       let cursor: string | null = null;
       do {
-        const res: request.Response = await http()
+        const res: request.Response = await audit()
           .get(`/v1/merchant/audit?limit=5${cursor ? `&before=${cursor}` : ''}`)
           .set(auth);
         expect(res.status).toBe(200);
@@ -293,16 +294,18 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
     // Otros comercios no aparecen.
     const foreign = await db
       .select()
-      .from(s.auditLogs)
-      .where(eq(s.auditLogs.action, 'merchant_user.login'));
+      .from(auditDb.auditLogs)
+      .where(eq(auditDb.auditLogs.action, 'merchant_user.login'));
     const mine = new Set(all.map((e) => e.id));
     expect(foreign.some((r) => !mine.has(r.id))).toBe(true);
 
     // La base de datos impide corregir o borrar entradas.
     await expect(
-      db.update(s.auditLogs).set({ action: 'x' }).where(eq(s.auditLogs.id, all[0]!.id)),
+      db.update(auditDb.auditLogs).set({ action: 'x' }).where(eq(auditDb.auditLogs.id, all[0]!.id)),
     ).rejects.toThrow();
-    await expect(db.delete(s.auditLogs).where(eq(s.auditLogs.id, all[0]!.id))).rejects.toThrow();
+    await expect(
+      db.delete(auditDb.auditLogs).where(eq(auditDb.auditLogs.id, all[0]!.id)),
+    ).rejects.toThrow();
   });
 
   it('un MANAGER no ve el registro de actividad', async () => {
@@ -328,7 +331,7 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
       merchantId: manager!.merchantId,
       role: 'MANAGER',
     });
-    const res = await http()
+    const res = await audit()
       .get('/v1/merchant/audit')
       .set('authorization', `Bearer ${accessToken}`);
     expect(res.body.code).toBe('FORBIDDEN_ROLE');

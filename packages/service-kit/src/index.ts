@@ -21,6 +21,7 @@ export * from './http/throttling.js';
 export * from './idempotency/idempotency.module.js';
 export * from './idempotency/idempotency.service.js';
 export * from './outbox/audit-emitter.js';
+export * from './outbox/domain-events-consumer.js';
 export * from './outbox/outbox-relay.service.js';
 export * from './outbox/outbox.module.js';
 export * from './outbox/outbox.service.js';

@@ -18,7 +18,5 @@ export * from '../../table-payments/schema/payments.js';
 export * from '../../table-payments/schema/coupons.js';
 export * from '../../loyalty/schema/pg-schema.js';
 export * from '../../loyalty/schema/loyalty.js';
-export * from '../../audit/schema/pg-schema.js';
-export * from '../../audit/schema/audit.js';
 export * from '../../analytics/schema/pg-schema.js';
 export * from '../../analytics/schema/analytics.js';

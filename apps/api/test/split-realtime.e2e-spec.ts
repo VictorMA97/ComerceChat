@@ -16,7 +16,7 @@ import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { apiPort, fakePos, fakePsp, startSimulators } from './simulators.js';
+import { apiPort, fakePos, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { RealtimeService } from '../src/realtime/realtime.service.js';
 
@@ -82,7 +82,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
       .then((r) => r.body);
 
   beforeAll(async () => {
-    simulators = await startSimulators();
+    simulators = await startServices();
     const env = loadEnv();
     // El modo caos lo lee el PSP simulado, que se levanta en este proceso (simulators.ts).
     expect(process.env.FAKE_PSP_CHAOS).toBe('on');
