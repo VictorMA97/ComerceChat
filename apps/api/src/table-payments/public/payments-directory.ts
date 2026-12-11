@@ -30,8 +30,7 @@ export interface CapturedPayment {
 }
 
 /**
- * API pública de table-payments para el resto de contextos (ADR-029). Con servicios separados será
- * `/internal/...` de table-payments (MIGRACION §3.3).
+ * Lo que table-payments ofrece al resto de servicios, por `/v1/internal/*` (MIGRACION §3.3).
  */
 @Injectable()
 export class PaymentsDirectory {
@@ -45,7 +44,7 @@ export class PaymentsDirectory {
 
   /**
    * Crea ya el cupón que acaba de emitir loyalty, sin esperar a `CouponIssued.v1` (vía rápida tras su
-   * commit; con servicios separados, `POST /internal/coupons`). Idempotente por id: si después llega
+   * commit, por `POST /v1/internal/coupons`). Idempotente por id: si después llega
    * el evento, no hace nada. Si esta llamada falla, el evento lo entrega igualmente.
    */
   materializeCoupon(c: CouponIssuedV1): Promise<void> {

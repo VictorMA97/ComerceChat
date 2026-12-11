@@ -12,6 +12,8 @@ import * as idn from '@comercechat/identity/schema';
 // merchant-venues también (MS F5): comercios, locales, mesas y QR firmados con su secreto.
 import { generateShortCode, loadVenuesEnv, qrUrl, signQr } from '@comercechat/merchant-venues';
 import * as ven from '@comercechat/merchant-venues/schema';
+// loyalty también (MS F6): programas, recompensas, promoción, puntos y cupones emitidos.
+import * as lo from '@comercechat/loyalty/schema';
 import * as pos from '@comercechat/fake-pos/schema';
 import { FAKE_POS_MENU } from '@comercechat/fake-pos';
 import { createDatabase } from '../src/db/client.js';
@@ -108,7 +110,7 @@ try {
   await db.transaction(async (tx) => {
     await tx.execute(sql`
       truncate table platform.outbox_events, platform.idempotency_keys, identity.outbox_events,
-        venues.outbox_events,
+        venues.outbox_events, loyalty.outbox_events, loyalty.idempotency_keys,
         audit.audit_logs,
         analytics.payment_facts,
         payments.psp_webhook_events, payments.transactions, payments.coupon_redemptions,
@@ -207,15 +209,15 @@ try {
 
       // Fidelización (P4): 1 punto por euro, sin retención para la demo (SPEC §3.3).
       const [program] = await tx
-        .insert(s.loyaltyPrograms)
+        .insert(lo.loyaltyPrograms)
         .values({ merchantId: merchant!.id, earnRule: { pointsPerEuro: 1 }, holdHours: 0 })
         .returning();
-      await tx.insert(s.loyaltyRewards).values([
+      await tx.insert(lo.loyaltyRewards).values([
         { programId: program!.id, name: 'Caña gratis', costPoints: 25, discountCents: 250 },
         { programId: program!.id, name: 'Postre gratis', costPoints: 50, discountCents: 600 },
       ]);
       const [promotion] = await tx
-        .insert(s.promotions)
+        .insert(lo.promotions)
         .values({
           merchantId: merchant!.id,
           template: 'COMEBACK',
@@ -268,10 +270,10 @@ try {
       [marcos, 20],
     ] as const) {
       const [account] = await tx
-        .insert(s.loyaltyAccounts)
+        .insert(lo.loyaltyAccounts)
         .values({ userId, programId: casaPepe.programId, balanceCached: points })
         .returning();
-      await tx.insert(s.pointsLedgerEntries).values({
+      await tx.insert(lo.pointsLedgerEntries).values({
         accountId: account!.id,
         type: 'ADJUST',
         points,
@@ -294,7 +296,7 @@ try {
       validTo: new Date(Date.now() + 30 * 24 * 3600 * 1000),
     };
     await tx
-      .insert(s.couponIssuances)
+      .insert(lo.couponIssuances)
       .values({ ...luciaCoupon, promotionId: casaPepe.promotionId });
     await tx.insert(s.coupons).values(luciaCoupon);
 

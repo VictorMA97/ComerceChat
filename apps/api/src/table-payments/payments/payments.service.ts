@@ -35,7 +35,7 @@ import { platformFeeCents, statementDescriptor } from './fees.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './payment-provider.js';
 import { paymentStatusToken, isValidPaymentStatusToken } from './status-token.js';
 import { CouponsService } from '../coupons/coupons.service.js';
-import { LoyaltyDirectory } from '../../loyalty/public/loyalty-directory.js';
+import { LoyaltyClient } from '../../clients/loyalty.module.js';
 import { planSplit, type PlannedAllocation } from './split.js';
 
 interface NewPayment {
@@ -75,7 +75,7 @@ export class PaymentsService implements OnApplicationBootstrap {
     private readonly queues: QueueService,
     private readonly realtime: RealtimePublisher,
     private readonly coupons: CouponsService,
-    private readonly loyalty: LoyaltyDirectory,
+    private readonly loyalty: LoyaltyClient,
     private readonly venues: VenuesClient,
   ) {
     this.queues.registerWorker(

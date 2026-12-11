@@ -4,7 +4,7 @@ import type { CreatePromotionRequest, PromotionView } from '@comercechat/shared-
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { AuditEmitter, AppError } from '@comercechat/service-kit';
 import { DB, type Database } from '../db/client.js';
-import { couponIssuances, promotions } from './schema/loyalty.js';
+import { couponIssuances, promotions } from '../schema/loyalty.js';
 
 /** Promociones del comercio. En la PoC, la plantilla «Vuelve y te invitamos» (FR-CPN-01). */
 @Injectable()

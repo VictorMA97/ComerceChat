@@ -8,5 +8,3 @@ export * from '../../table-payments/schema/orders.js';
 export * from '../../table-payments/schema/payment-qr.js';
 export * from '../../table-payments/schema/payments.js';
 export * from '../../table-payments/schema/coupons.js';
-export * from '../../loyalty/schema/pg-schema.js';
-export * from '../../loyalty/schema/loyalty.js';

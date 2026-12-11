@@ -5,7 +5,7 @@
 #
 # Las URL de los servicios y la dirección de escucha son variables (${VARIABLE}). En local las
 # sustituye `pnpm poc:infra start`, que arranca nginx sin Docker; en la fase final (Kubernetes) lo
-# hará la imagen oficial de nginx. Hasta separarlos (F6), table-payments y loyalty apuntan a apps/api.
+# hará la imagen oficial de nginx. Hasta F6.3, table-payments apunta a apps/api.
 #
 # La petición pasa tal cual: la IP del comensal viaja en x-cc-client-ip con el secreto de los BFF
 # (ADR-021), traceparent continúa la traza (ADR-027) y el cuerpo de los webhooks llega intacto para

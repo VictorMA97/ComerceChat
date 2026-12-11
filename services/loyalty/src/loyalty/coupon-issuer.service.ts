@@ -10,8 +10,8 @@ import {
   OutboxService,
 } from '@comercechat/service-kit';
 import { DB, type Database, type Tx } from '../db/client.js';
-import { PaymentsDirectory } from '../table-payments/public/payments-directory.js';
-import { couponIssuances } from './schema/loyalty.js';
+import { PaymentsClient } from '../clients/payments-client.js';
+import { couponIssuances } from '../schema/loyalty.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export type IssuedCoupon = typeof couponIssuances.$inferSelect;
@@ -34,7 +34,7 @@ export class CouponIssuer implements OnModuleInit {
     @Inject(DB) private readonly db: Database,
     private readonly outbox: OutboxService,
     private readonly relay: OutboxRelayService,
-    private readonly payments: PaymentsDirectory,
+    private readonly payments: PaymentsClient,
   ) {}
 
   onModuleInit(): void {
@@ -92,7 +92,7 @@ export class CouponIssuer implements OnModuleInit {
   }
 
   /**
-   * Entrega directa a table-payments de cupones ya confirmados (llamar después del commit). Nunca
+   * Entrega directa a table-payments (`POST /v1/internal/coupons`) de cupones ya confirmados (llamar después del commit). Nunca
    * falla hacia fuera: si no se puede, `CouponIssued.v1` llega por el outbox.
    */
   async deliver(rows: IssuedCoupon[]): Promise<void> {

@@ -13,6 +13,7 @@ import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 import * as ven from '@comercechat/merchant-venues/schema';
 import * as idn from '@comercechat/identity/schema';
+import * as lo from '@comercechat/loyalty/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 import { fakePspSessions } from '@comercechat/fake-psp';
 import { hashPassword } from '@comercechat/identity';
@@ -120,10 +121,10 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     locationId = loc!.id;
     await db.insert(pos.fakePosLocations).values({ locationId, healthy: true });
     const [program] = await db
-      .insert(s.loyaltyPrograms)
+      .insert(lo.loyaltyPrograms)
       .values({ merchantId: m!.id, earnRule: { pointsPerEuro: 1 }, holdHours: 0 })
       .returning();
-    await db.insert(s.loyaltyRewards).values({
+    await db.insert(lo.loyaltyRewards).values({
       programId: program!.id,
       name: 'Postre gratis',
       costPoints: 20,
@@ -282,15 +283,15 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
       () =>
         db
           .select()
-          .from(s.pointsLedgerEntries)
-          .where(eq(s.pointsLedgerEntries.paymentId, session.body.paymentId)),
+          .from(lo.pointsLedgerEntries)
+          .where(eq(lo.pointsLedgerEntries.paymentId, session.body.paymentId)),
       (rows) => rows.length > 0,
     );
     await new Promise((r) => setTimeout(r, 1_000));
     const entries = await db
       .select()
-      .from(s.pointsLedgerEntries)
-      .where(eq(s.pointsLedgerEntries.paymentId, session.body.paymentId));
+      .from(lo.pointsLedgerEntries)
+      .where(eq(lo.pointsLedgerEntries.paymentId, session.body.paymentId));
     expect(entries).toMatchObject([{ type: 'EARN', points: 20 }]);
     const [posPayment] = await db
       .select()
@@ -340,19 +341,19 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     expect((await asUser('/v1/me/loyalty')).body[0].balance).toBe(30);
     const redeems = await db
       .select()
-      .from(s.pointsLedgerEntries)
+      .from(lo.pointsLedgerEntries)
       .where(
         and(
-          eq(s.pointsLedgerEntries.type, 'REDEEM'),
-          eq(s.pointsLedgerEntries.couponId, first.body.id),
+          eq(lo.pointsLedgerEntries.type, 'REDEEM'),
+          eq(lo.pointsLedgerEntries.couponId, first.body.id),
         ),
       );
     expect(redeems).toHaveLength(1);
     // La recompensa es de un comercio creado solo para este test: cualquier segundo canje se vería aquí.
     const issued = await db
       .select()
-      .from(s.couponIssuances)
-      .where(eq(s.couponIssuances.rewardId, reward.id));
+      .from(lo.couponIssuances)
+      .where(eq(lo.couponIssuances.rewardId, reward.id));
     expect(issued.map((c) => c.id)).toEqual([first.body.id]);
     // table-payments lo crea con el mismo id al recibir CouponIssued.v1, una sola vez.
     await until(

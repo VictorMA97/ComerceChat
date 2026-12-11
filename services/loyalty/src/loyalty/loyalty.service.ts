@@ -22,18 +22,26 @@ import {
   loyaltyRewards,
   pointsLedgerEntries,
   promotions,
-} from './schema/loyalty.js';
-import { VenuesClient } from '../clients/venues.module.js';
-import {
-  type CapturedPayment,
-  PaymentsDirectory,
-} from '../table-payments/public/payments-directory.js';
+} from '../schema/loyalty.js';
+import { VenuesClient } from '../clients/venues-client.js';
+import { PaymentsClient } from '../clients/payments-client.js';
 import { CouponIssuer, type IssuedCoupon } from './coupon-issuer.service.js';
-import { pointsFor } from './public/loyalty-directory.js';
+import { pointsFor } from '../public/loyalty-directory.js';
 
 const REWARD_COUPON_VALID_DAYS = 30;
 
 type ProgramRow = typeof loyaltyPrograms.$inferSelect;
+
+/** Lo que hace falta de un pago capturado para apuntar sus puntos (evento o reclamación). */
+interface EarnablePayment {
+  id: string;
+  merchantId: string;
+  /** Sin usuario no hay puntos: el pago se puede reclamar después (FR-USR-02). */
+  userId: string | null;
+  /** Lo que cubre el pago, incluida la parte pagada con cupón. */
+  amountCents: number;
+  discountCents: number;
+}
 
 @Injectable()
 export class LoyaltyService implements OnModuleInit, OnApplicationBootstrap {
@@ -42,13 +50,20 @@ export class LoyaltyService implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly coupons: CouponIssuer,
-    private readonly payments: PaymentsDirectory,
+    private readonly payments: PaymentsClient,
     private readonly venues: VenuesClient,
     private readonly relay: OutboxRelayService,
     private readonly queues: QueueService,
     private readonly idempotency: IdempotencyService,
   ) {
-    this.queues.registerWorker(QueueName.LOYALTY, () => this.releasePending(), 1);
+    this.queues.registerWorker(
+      QueueName.LOYALTY,
+      async (job) => {
+        if (job.name === 'purge-idempotency-keys') await this.idempotency.purgeExpired();
+        else await this.releasePending();
+      },
+      1,
+    );
   }
 
   onModuleInit(): void {
@@ -68,6 +83,8 @@ export class LoyaltyService implements OnModuleInit, OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     if (!this.queues.runsWorkers) return;
     await this.queues.schedule(QueueName.LOYALTY, 'release-pending-points', 5 * 60_000);
+    // Las Idempotency-Key del canje están en el esquema de loyalty (MS F6): las purga este servicio.
+    await this.queues.schedule(QueueName.LOYALTY, 'purge-idempotency-keys', 60 * 60_000);
   }
 
   async programFor(
@@ -89,7 +106,7 @@ export class LoyaltyService implements OnModuleInit, OnApplicationBootstrap {
    * habían dado) y los cupones de bienvenida emitidos si es su primera visita al comercio.
    */
   async earnForPayment(
-    p: Pick<CapturedPayment, 'id' | 'merchantId' | 'userId' | 'amountCents' | 'discountCents'>,
+    p: EarnablePayment,
     tx?: Tx,
   ): Promise<{ points: number; newCoupons: CouponView[]; issued: IssuedCoupon[] }> {
     const run = async (t: Tx) => {
@@ -141,7 +158,7 @@ export class LoyaltyService implements OnModuleInit, OnApplicationBootstrap {
     statusToken: string,
   ): Promise<ClaimPointsResponse> {
     // table-payments valida el token, el estado, el dueño y el plazo, y asigna el pago al usuario.
-    const p = await this.payments.claimForUser(paymentId, userId, statusToken);
+    const p = await this.payments.claim(paymentId, { userId, statusToken });
     const brandName = (await this.venues.merchantNames([p.merchantId])).get(p.merchantId) ?? '';
     const { response, issued } = await this.db.transaction(async (tx) => {
       const { points, newCoupons, issued } = await this.earnForPayment(p, tx);

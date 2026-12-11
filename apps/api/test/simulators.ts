@@ -6,6 +6,7 @@ import {
   OTP_SENDER,
   type OtpSender,
 } from '@comercechat/identity';
+import { createLoyaltyApp } from '@comercechat/loyalty';
 import { createVenuesApp, QrService } from '@comercechat/merchant-venues';
 import { createAnalyticsApp } from '@comercechat/analytics';
 import { createAuditApp } from '@comercechat/audit';
@@ -35,21 +36,27 @@ export const identity = () => request(process.env.TEST_IDENTITY_URL!);
 /** Peticiones directas a merchant-venues (comercios, locales, mesas y QR estáticos). */
 export const venues = () => request(process.env.TEST_VENUES_URL!);
 
-/** Rutas de identity y merchant-venues, como las enruta el gateway (deploy/gateway/default.conf.template). */
+/** Peticiones directas a loyalty (puntos, recompensas y promociones). */
+export const loyalty = () => request(process.env.TEST_LOYALTY_URL!);
+
+/** Rutas de identity, merchant-venues y loyalty, como las enruta el gateway (deploy/gateway/default.conf.template). */
 const IDENTITY_ROUTES =
   /^\/v1\/(auth\/(otp\/start|otp\/verify|logout)|merchant\/auth\/(login|mfa\/\w+|logout)|me|me\/consents)$/;
 const VENUES_ROUTES =
   /^\/v1\/(merchant\/auth\/register|merchant\/me|merchant\/psp\/onboarding\/simulate|merchant\/locations(\/.*)?|merchant\/tables\/[^/]+\/qr\/regenerate|qr\/(?!dynamic$)[^/]+)$/;
+const LOYALTY_ROUTES =
+  /^\/v1\/(me\/loyalty|me\/claim|me\/rewards\/.+|merchant\/promotions(\/.*)?)$/;
 
 /**
  * Peticiones como las haría el gateway: cada ruta va al servicio que la atiende (identity,
- * merchant-venues o la API de este fichero). Sustituye a `request(app.getHttpServer())`.
+ * merchant-venues, loyalty o la API de este fichero). Sustituye a `request(app.getHttpServer())`.
  */
 export function routed(app: () => INestApplication) {
   const to = (path: string) => {
     const p = path.split('?')[0]!;
     if (IDENTITY_ROUTES.test(p)) return request(process.env.TEST_IDENTITY_URL!);
     if (VENUES_ROUTES.test(p)) return request(process.env.TEST_VENUES_URL!);
+    if (LOYALTY_ROUTES.test(p)) return request(process.env.TEST_LOYALTY_URL!);
     return request(app().getHttpServer());
   };
   return () => ({
@@ -70,6 +77,7 @@ const FACTORIES: [string, (opts: { logger: false }) => Promise<INestApplication>
   ['TEST_AUDIT_URL', createAuditApp],
   ['TEST_ANALYTICS_URL', createAnalyticsApp],
   ['TEST_REALTIME_URL', createRealtimeApp],
+  ['TEST_LOYALTY_URL', createLoyaltyApp],
 ];
 
 /** identity, con el envío de códigos sustituido si el test los necesita leer. */
@@ -83,7 +91,7 @@ async function createIdentity(otpSender?: OtpSender): Promise<INestApplication> 
 
 /**
  * Levanta en este proceso los servicios que ya no son parte de la API (MS F3: simuladores; MS F4:
- * audit, analytics y realtime; MS F5: identity y merchant-venues), en los puertos que reservó setup-ports.ts. Llamar
+ * audit, analytics y realtime; MS F5: identity y merchant-venues; MS F6: loyalty), en los puertos que reservó setup-ports.ts. Llamar
  * en el beforeAll, antes de crear la app de la API. `otpSender`: recibe los códigos del comensal.
  */
 export async function startServices(opts: { otpSender?: OtpSender } = {}): Promise<{

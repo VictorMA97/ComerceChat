@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { DB, type Database } from '../../db/client.js';
+import { DB, type Database } from '../db/client.js';
 import { loyaltyPrograms, pointsLedgerEntries } from '../schema/loyalty.js';
 
 type ProgramRow = typeof loyaltyPrograms.$inferSelect;
@@ -9,10 +9,7 @@ type ProgramRow = typeof loyaltyPrograms.$inferSelect;
 export const pointsFor = (program: Pick<ProgramRow, 'earnRule'>, paidCents: number): number =>
   Math.max(0, Math.floor((paidCents / 100) * program.earnRule.pointsPerEuro));
 
-/**
- * API pública de loyalty para el resto de contextos (ADR-029). Con servicios separados será
- * `/internal/...` de loyalty (MIGRACION §3.3).
- */
+/** Lo que loyalty ofrece al resto de servicios, por `/v1/internal/loyalty/*` (MIGRACION §3.3). */
 @Injectable()
 export class LoyaltyDirectory {
   constructor(@Inject(DB) private readonly db: Database) {}

@@ -44,6 +44,10 @@ export const baseEnvSchema = z.object({
   IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:4101'),
   /** merchant-venues (MS F5): comercios, locales, mesas y QR estáticos (`/v1/internal/venues/*`). */
   VENUES_INTERNAL_URL: z.string().url().default('http://localhost:4102'),
+  /** table-payments: reclamar pagos, cupones y QR de cobro (`/v1/internal/payments/*`, `coupons`). */
+  PAYMENTS_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
+  /** loyalty (MS F6): puntos del justificante (`/v1/internal/loyalty/*`). */
+  LOYALTY_INTERNAL_URL: z.string().url().default('http://localhost:4104'),
 });
 
 export type Env = z.infer<typeof baseEnvSchema>;

@@ -434,7 +434,7 @@ async function startGateway() {
     IDENTITY_URL: 'http://127.0.0.1:4101',
     MERCHANT_VENUES_URL: 'http://127.0.0.1:4102',
     TABLE_PAYMENTS_URL: api,
-    LOYALTY_URL: api,
+    LOYALTY_URL: 'http://127.0.0.1:4104',
     REALTIME_URL: 'http://127.0.0.1:4105',
     AUDIT_URL: 'http://127.0.0.1:4106',
     ANALYTICS_URL: 'http://127.0.0.1:4107',

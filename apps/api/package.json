@@ -45,6 +45,7 @@
     "@comercechat/fake-pos": "workspace:*",
     "@comercechat/fake-psp": "workspace:*",
     "@comercechat/identity": "workspace:*",
+    "@comercechat/loyalty": "workspace:*",
     "@comercechat/merchant-venues": "workspace:*",
     "@comercechat/realtime": "workspace:*",
     "@nestjs/cli": "^12.0.8",

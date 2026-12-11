@@ -3,4 +3,5 @@
 export * from './events.js';
 // Firma de los webhooks del PSP simulado: contrato entre services/fake-psp y la API (MS F3).
 export * from './fake-psp-signature.js';
+export * from './payments.js';
 export * from './venues.js';
