@@ -5,7 +5,7 @@ import { AppError, formatEur, OutboxRelayService } from '@comercechat/service-ki
 import { DB, type Database, type Tx } from '../../db/client.js';
 import { couponRedemptions, coupons } from '../schema/coupons.js';
 import type { CouponIssuedV1 } from '@comercechat/contracts';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 
 type Reader = Pick<Database, 'select'>;
 type CouponRow = typeof coupons.$inferSelect;
@@ -23,7 +23,7 @@ const available = () => eq(coupons.status, 'ACTIVE');
 export class CouponsService implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Database,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
     private readonly relay: OutboxRelayService,
   ) {}
 

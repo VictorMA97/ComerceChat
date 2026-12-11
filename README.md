@@ -74,7 +74,7 @@ Arranca un túnel HTTPS de Cloudflare (`cloudflared`, que se descarga en `.tools
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm dev` | Arranca API (:4100, detrás del gateway del :4000), web QR (:3000) y panel (:3001) en modo desarrollo. El gateway y el resto de la infraestructura los levanta `pnpm poc:infra start` |
+| `pnpm dev` | Arranca API (:4100) y servicios (:4101–:4109), detrás del gateway del :4000, web QR (:3000) y panel (:3001) en modo desarrollo. El gateway y el resto de la infraestructura los levanta `pnpm poc:infra start` |
 | `pnpm lint` · `pnpm typecheck` · `pnpm build` | Calidad y build de todo el monorepo (Turborepo) |
 | `pnpm test` | Todos los tests (Vitest): unitarios + integración. La integración necesita Postgres y Redis arrancados |
 | `pnpm test:unit` · `pnpm test:integration` | Solo unitarios (sin infraestructura, cacheados por Turbo) · solo integración de la API (con `pnpm poc:infra start`) |
@@ -86,7 +86,7 @@ Arranca un túnel HTTPS de Cloudflare (`cloudflared`, que se descarga en `.tools
 | `pnpm db:reset` | **Borra** la base de datos local entera, migra y carga el seed. Necesario una vez si tu base es anterior a la migración F1.6 (un esquema de Postgres por contexto) |
 | `pnpm poc:keys [--force]` | Genera `.env.local` desde `.env.example` |
 | `pnpm poc:tunnel [--stop]` | Túnel HTTPS para abrir la web QR desde el móvil |
-| `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4100/4105–4109 |
+| `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4100–4102/4105–4109 |
 | `pnpm poc:infra install` · `start [--observability]` · `stop` · `status` | Infraestructura local sin Docker: instala lo que falte, la arranca (Jaeger con el flag), la para o muestra su estado |
 | `pnpm poc:totp` | Código actual del doble factor de los OWNER de prueba (ADR-025) |
 | `pnpm e2e` | Recorrido completo en navegador (Playwright). **Recarga los datos de prueba.** La primera vez: `pnpm --filter @comercechat/e2e e2e:install` |
@@ -103,6 +103,8 @@ packages/shared-types  enums y contratos de la API compartidos
 packages/service-kit   núcleo común de los servicios (colas, outbox, auditoría, telemetría…)
 packages/auth-client   guards de sesión · packages/contracts eventos · packages/pos-connectors caja
 deploy/gateway         gateway nginx de la API (:4000)
+services/identity      sesiones del panel y del comensal (:4101)
+services/merchant-venues  comercios, locales, mesas y QR (:4102)
 services/realtime      avisos en tiempo real por SSE (:4105)
 services/audit         registro de actividad (:4106)
 services/analytics     analítica del panel (:4107)

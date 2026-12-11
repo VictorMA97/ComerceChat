@@ -11,8 +11,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio audit: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   AUDIT_PORT: z.coerce.number().int().positive().default(4106),
-  /** Rutas /v1/internal/* de identity (sesiones del panel y emails de los actores). Hoy, apps/api. */
-  API_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
 });
 
 export type Env = z.infer<typeof envSchema>;

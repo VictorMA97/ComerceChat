@@ -12,8 +12,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const envSchema = baseEnvSchema.extend({
   FAKE_POS_PORT: z.coerce.number().int().positive().default(4109),
   /**
-   * Rutas /v1/internal/* de la API: sesiones del panel (identity), locales y mesas
-   * (merchant-venues) y QR de cobro (table-payments). Hasta separarlos, los tres son apps/api.
+   * Rutas /v1/internal/payments/* de la API (table-payments): QR de cobro. Los locales y las mesas
+   * se piden a merchant-venues (`VENUES_INTERNAL_URL`).
    */
   API_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
 });

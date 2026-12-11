@@ -15,10 +15,11 @@ import {
 } from '@comercechat/contracts';
 import { safeErrorForLog } from '../common/safe-error.js';
 import { DB, type Database } from '../db/database.js';
-import { outboxEvents } from '../db/platform.js';
+import { outboxEvents, type OutboxTable } from '../db/platform.js';
 import { QueueService } from '../queue/queue.service.js';
 import type { NewJob } from '../queue/queue.types.js';
 import { type DomainEventJob, DomainEventsConsumer } from './domain-events-consumer.js';
+import { OUTBOX_TABLE } from './outbox.service.js';
 
 const RELAY_INTERVAL_MS = 300;
 const BATCH = 100;
@@ -38,6 +39,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly queues: QueueService,
+    @Inject(OUTBOX_TABLE) private readonly table: OutboxTable = outboxEvents,
     private readonly consumer: DomainEventsConsumer = new DomainEventsConsumer(queues),
   ) {}
 
@@ -67,9 +69,9 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
       return await this.db.transaction(async (tx) => {
         const pending = await tx
           .select()
-          .from(outboxEvents)
-          .where(isNull(outboxEvents.publishedAt))
-          .orderBy(asc(outboxEvents.createdAt))
+          .from(this.table)
+          .where(isNull(this.table.publishedAt))
+          .orderBy(asc(this.table.createdAt))
           .limit(BATCH)
           .for('update', { skipLocked: true });
         if (pending.length === 0) return 0;
@@ -104,11 +106,11 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
           await this.queues.addBulk(domainEventsQueue(consumer), jobs);
         }
         await tx
-          .update(outboxEvents)
+          .update(this.table)
           .set({ publishedAt: new Date() })
           .where(
             inArray(
-              outboxEvents.id,
+              this.table.id,
               pending.map((e) => e.id),
             ),
           );

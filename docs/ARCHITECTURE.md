@@ -426,6 +426,8 @@ Alcance funcional en [SPEC.md §3.3](SPEC.md#poc). Decisiones en [DECISIONS.md �
  │  ├─ apps/merchant-panel  :3001  (+ /pos-simulator)        │          Stripe en modo de pruebas)
  │  ├─ apps/api (HTTP)      :4100  (/v1, /docs fuera de prod)│
  │  │   detrás del gateway nginx :4000 (pnpm poc:infra, MS F2)  │
+ │  ├─ services/identity    :4101  (sesiones, MS F5)         │
+ │  ├─ services/merchant-venues :4102 (comercios y QR, MS F5)│
  │  ├─ services/realtime    :4105  (SSE, MS F4)              │
  │  ├─ services/audit       :4106  (actividad, MS F4)        │
  │  ├─ services/analytics   :4107  (analítica, MS F4)        │

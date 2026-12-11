@@ -1,11 +1,11 @@
 import { Global, Module } from '@nestjs/common';
-import { HttpMerchantSessionVerifier, MERCHANT_SESSION_VERIFIER } from '@comercechat/auth-client';
-import { type InternalHttpClient, RedisModule, ThrottlingModule } from '@comercechat/service-kit';
+import { httpMerchantSessionVerifier } from '@comercechat/auth-client';
+import { RedisModule, ThrottlingModule } from '@comercechat/service-kit';
 import { ENV, loadEnv } from './config/env.js';
 import { RealtimeHealthController } from './health.controller.js';
 import { MerchantEventsController, TableEventsController } from './realtime.controller.js';
 import { RealtimeService } from './realtime.service.js';
-import { API_CLIENT, apiClientProvider, VenuesClient } from './venues-client.js';
+import { VenuesClient, venuesClientProvider } from './venues-client.js';
 
 @Global()
 @Module({ providers: [{ provide: ENV, useFactory: loadEnv }], exports: [ENV] })
@@ -21,13 +21,10 @@ class ConfigModule {}
   controllers: [TableEventsController, MerchantEventsController, RealtimeHealthController],
   providers: [
     RealtimeService,
-    apiClientProvider,
+    venuesClientProvider,
     VenuesClient,
-    {
-      provide: MERCHANT_SESSION_VERIFIER,
-      inject: [API_CLIENT],
-      useFactory: (api: InternalHttpClient) => new HttpMerchantSessionVerifier(api),
-    },
+    // El panel llama con la sesión del comercio: se valida en identity por HTTP.
+    httpMerchantSessionVerifier,
   ],
 })
 export class AppModule {}

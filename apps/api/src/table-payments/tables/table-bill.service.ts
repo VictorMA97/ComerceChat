@@ -13,7 +13,7 @@ import {
   PosUnavailableError,
 } from '@comercechat/pos-connectors';
 import { CouponsService } from '../coupons/coupons.service.js';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 
 export interface TableContext {
   qr: QrResolution;
@@ -51,7 +51,7 @@ export class TableBillService {
     @Inject(DB) private readonly db: Database,
     @Inject(ENV) private readonly env: Env,
     @Inject(POS_CONNECTOR) private readonly pos: PosConnector,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   /** Resuelve el QR de mesa y los datos internos necesarios para leer y cobrar su cuenta. */

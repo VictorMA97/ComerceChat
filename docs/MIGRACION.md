@@ -1,6 +1,6 @@
 # MIGRACIÓN: del monolito modular a microservicios
 
-> **Estado:** v0.6 (13-nov-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F3 hechas** (F2 en `ms/f2-paquetes-gateway` y F3 en `ms/f3-simuladores`, que sale de F2); la siguiente fase es F4.
+> **Estado:** v0.7 (11-dic-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F5 hechas** (F5 en `ms/f5-identity-venues`); la siguiente fase es F6.
 > **Documentos relacionados:** [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md) · [ROADMAP.md](ROADMAP.md) · [STRIDE.md](STRIDE.md)
 >
 > Las afirmaciones sobre el código actual llevan `[HECHO]` (comprobadas en el repositorio a fecha de este documento). Las estimaciones y elecciones de diseño de este plan, `[HIPÓTESIS]`.
@@ -112,7 +112,7 @@ Notas de diseño:
 | Paquete | Contenido (extraído de `apps/api/src`) |
 |---|---|
 | `packages/service-kit` | arranque (telemetría antes de importar la app, ADR-027), `configureApp` (prefijo, helmet, `ProblemFilter`, validación), `AppError`, base de configuración zod con `productionViolations`, cliente Drizzle por esquema, Redis con prefijo, `QueueService` + transportes, `OutboxService` + relé con tabla de enrutado, throttling, `client-ip`, `ids`, `pii`, `safe-error`, `IdempotencyService` (cada servicio con su tabla), health, `InternalAuthGuard`, cliente HTTP interno (timeout + problem RFC 9457), `AuditEmitter`, `RealtimePublisher`. **[HECHO] en F2**, salvo `InternalAuthGuard` y el cliente HTTP interno, que llegan con su primer uso (F3). Subrutas sin Nest: `/config`, `/db` y `/telemetry` |
-| `packages/auth-client` | `MerchantAuthGuard`, `UserAuthGuard`, `@CurrentMerchant`, `@MerchantRoles`: delegan la validación en `identity`. **[HECHO] en F2**, a través de `MerchantSessionVerifier` y `UserSessionVerifier` (hoy en proceso; en F5, HTTP) |
+| `packages/auth-client` | `MerchantAuthGuard`, `UserAuthGuard`, `@CurrentMerchant`, `@MerchantRoles`: delegan la validación en `identity`. **[HECHO] en F2**, a través de `MerchantSessionVerifier` y `UserSessionVerifier` (en proceso hasta F5; desde F5, por HTTP con `HttpMerchantSessionVerifier` y `HttpUserSessionVerifier`) |
 | `packages/contracts` | catálogo de eventos versionados (`PaymentCaptured.v1`…), tabla de suscripciones y DTO de las rutas `/internal/*`. Lo que hoy es contrato público sigue en `packages/shared-types`. **[HECHO]**: en F1 como `apps/api/src/contracts/events.ts` y en F2 como paquete |
 | `packages/pos-connectors` | `PosConnector`, `ManualPosConnector`, cliente HTTP de `fake-pos`. **[HECHO] en F2** la interfaz; el cliente HTTP llega en F3 y `ManualPosConnector` con D-02 |
 
@@ -177,7 +177,7 @@ e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
 ### 3.5 Despliegue mínimo (lo único de DevOps que entra)
 
 **Durante el hito MS** (sin Docker):
-- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. Hoy (F4) existen `apps/api` en `:4100`, `realtime` en `:4105`, `audit` en `:4106`, `analytics` en `:4107`, `fake-psp` en `:4108` y `fake-pos` en `:4109`. Quedan `:4101`–`:4104` para identity, merchant-venues, table-payments y loyalty.
+- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. Hoy (F5) existen `apps/api` en `:4100`, `identity` en `:4101`, `merchant-venues` en `:4102`, `realtime` en `:4105`, `audit` en `:4106`, `analytics` en `:4107`, `fake-psp` en `:4108` y `fake-pos` en `:4109`. Quedan `:4103` y `:4104` para table-payments y loyalty. `pnpm dev` lleva `--concurrency=20`: Turborepo admite por defecto 10 procesos persistentes y ya son 11.
 - `pnpm poc:infra install|start|stop|status` (`scripts/poc-infra.mjs`): Postgres + PostGIS, Redis, ElasticMQ (Java), Mailpit y, con `--observability`, Jaeger, como procesos del usuario con los datos en `.data/` y las herramientas descargadas en `.tools/`. En Debian, Ubuntu o WSL instala lo que falte con apt y deja parados los servicios del sistema. También arranca el gateway (nginx) en `127.0.0.1:4000`, que enruta a los servicios del host. `API_BASE_URL` y los BFF no cambian.
 - La CI sigue con los `services:` de GitHub Actions (Postgres 16, Redis 7, ElasticMQ).
 - **Configuración de nginx:** una sola plantilla (`deploy/gateway/default.conf.template`) con los destinos como variables, para servir igual en local y en Kubernetes. En las rutas SSE (`qr/:code/events`, `merchant/events`): `proxy_buffering off` y un `proxy_read_timeout` largo. En los webhooks, el cuerpo pasa intacto, porque la firma se verifica sobre el cuerpo en bruto (ADR-015).
@@ -295,7 +295,19 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 - `realtime`, `audit` y `analytics` (modelo de lectura a partir de `PaymentCaptured`).
 - **Hecho cuando:** la sala del panel se actualiza en < 3 s (criterio 5) y el registro de actividad muestra las entradas de todos los servicios.
 
-### F5. `identity` y `merchant-venues` (3–4 días)
+### F5. `identity` y `merchant-venues` (3–4 días) · ✅ hecha el 11-dic-2026
+
+**Resultado** (rama `ms/f5-identity-venues`, un commit por sub-paso):
+- F5.1: cada servicio tiene su outbox en su esquema ([§3.4](#34-datos)): `service-kit` gana `outboxEventsTable(esquema)` y `OutboxModule.forRoot(tabla)`; sin argumento, la API sigue con `platform.outbox_events`. `auth-client` gana `HttpUserSessionVerifier` y los proveedores `httpMerchantSessionVerifier` y `httpUserSessionVerifier`, que validan en identity (`IDENTITY_INTERNAL_URL`, en la configuración base).
+- F5.2: `services/identity` (puerto 4101): sesiones del panel (contraseña y doble factor TOTP, ADR-025) y del comensal (código de un solo uso), consentimientos y `/v1/internal/sessions/{merchant,user}`. El directorio de usuarios del comercio para merchant-venues y audit está en `/v1/internal/merchant-users/*`. Su esquema `identity` tiene su outbox (la auditoría de accesos sale por él) y su propio trigger de solo inserción en `user_consents` (ADR-016, ADR-028). La función de `platform` ya no la usa nadie y se quita. Pide los nombres de los comercios de los consentimientos a merchant-venues.
+- F5.3: `services/merchant-venues` (puerto 4102): registro de comercios (en dos pasos con identity), locales, mesas y QR estáticos (emisión, firma, resolución con cache de 30 s y revocación). Su directorio para el resto está en `/v1/internal/venues/*` (gana `GET merchants/:id`). Esquema `venues` con su outbox (`QrRevoked.v1` y auditoría). La API usa `VenuesClient` (HTTP, mismas firmas que el antiguo `VenuesDirectory`) en table-payments y loyalty. realtime y fake-pos piden QR, locales y mesas a merchant-venues (`VENUES_INTERNAL_URL`, en la configuración base). La URL viva de la web QR (`webQrBaseUrlReader`) pasa a `service-kit/config`, porque la usan la API y merchant-venues.
+- Migraciones: la API quita los esquemas `identity` (0006) y `venues` (0007) de su línea base, y cada servicio los crea con las suyas (en `venues`, con PostGIS y la corrección de `geography` de ADR-019). Los datos locales anteriores se pierden; `pnpm db:seed` los recrea con los paquetes de los dos servicios.
+- La API ya no tiene `JWT_*`, `PII_ENCRYPTION_KEY`, `SMTP_URL`, `OTP_SENDER`, `AUTH_PROVIDER` ni `QR_HMAC_SECRET` en su configuración: son de identity o de merchant-venues.
+- Tests de la API: `startServices` levanta también identity (con `otpSender` opcional, para leer los códigos) y merchant-venues. `routed()` (`test/simulators.ts`) envía cada ruta a su servicio como el gateway, e `issueTableQr()` emite QR con el `QrService` de merchant-venues.
+- Como en F3 y F4, los servicios usan la `DATABASE_URL` común: el rol de Postgres por servicio sigue pendiente. identity y merchant-venues no usan `Idempotency-Key`, así que `platform.idempotency_keys` queda solo para la API.
+- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway (2 de 2, con `alta-comercio.spec.ts`: registro con doble factor, local con mesas y QR que acepta pagos). Dos veces, justo después de cambiar el código, el unitario de `service-kit` falló dentro de `pnpm test:unit`; en 6 ejecuciones forzadas posteriores no se repitió y no quedó la salida del fallo [INCIERTO: la causa; quizá el tiempo de espera de `index.spec.ts`, que importa todos los módulos del kit, con el equipo cargado].
+
+**Plan original:**
 - `identity` sirve `/internal/sessions/*`.
 - `merchant-venues` sirve la resolución de QR y el contexto de mesa.
 - Alta de comercio con doble factor de extremo a extremo (`merchant-onboarding`, `alta-comercio.spec.ts`).

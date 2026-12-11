@@ -2,14 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InternalHttpClient } from '@comercechat/service-kit';
 import { ENV, type Env } from './config/env.js';
 
-/** Cliente de las rutas /v1/internal/* de identity (hoy en apps/api). */
+/** Cliente de las rutas /v1/internal/* de identity (MS F5: servicio aparte). */
 export const IDENTITY_CLIENT = Symbol('IDENTITY_CLIENT');
 
 export const identityClientProvider = {
   provide: IDENTITY_CLIENT,
   inject: [ENV],
   useFactory: (env: Env) =>
-    new InternalHttpClient('identity', env.API_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET),
+    new InternalHttpClient('identity', env.IDENTITY_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET),
 };
 
 @Injectable()

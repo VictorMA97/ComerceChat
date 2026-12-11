@@ -5,7 +5,7 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { AuditEmitter, AppError, newId, randomBase62 } from '@comercechat/service-kit';
 import { ENV, type Env, webQrBaseUrl } from '../../config/env.js';
 import { DB, type Database } from '../../db/client.js';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 import { payments } from '../schema/payments.js';
 import { paymentQrCodes } from '../schema/payment-qr.js';
 import { RealtimePublisher } from '@comercechat/service-kit';
@@ -43,7 +43,7 @@ export class DynamicQrService {
     @Inject(ENV) private readonly env: Env,
     private readonly audit: AuditEmitter,
     private readonly realtime: RealtimePublisher,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {
     this.keys = new DynamicQrKeys(env.QR_SIGNING_KEY);
   }

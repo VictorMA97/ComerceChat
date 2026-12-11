@@ -1,29 +1,27 @@
 // M0: un comercio se registra con doble factor y crea un local con mesas (ROADMAP §3, ADR-025).
 import 'reflect-metadata';
 import * as auditDb from '@comercechat/audit/schema';
-import { apiPort, audit, fakePos, startServices } from './simulators.js';
+import { AuthService, hashPassword, totp } from '@comercechat/identity';
+import { apiPort, audit, fakePos, routed, startServices } from './simulators.js';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
-import request from 'supertest';
+import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { AuthService } from '../src/identity/auth/auth.service.js';
-import { hashPassword } from '../src/identity/auth/passwords.js';
-import { totp } from '../src/identity/auth/totp.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
-import * as s from '../src/db/schema/index.js';
+import * as idn from '@comercechat/identity/schema';
 
 describe('M0: registro del comercio con doble factor y alta de local y mesas (E2E)', () => {
   let app: INestApplication;
-  let simulators: { close: () => Promise<void> } | undefined;
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
   let db: Database;
   const suffix = Date.now().toString(36);
   const email = `alta-${suffix}@e2e.test`;
   const password = 'una-clave-larga';
-  const http = () => request(app.getHttpServer());
+  const http = routed(() => app);
   let secret: string;
   let session: string;
   let recoveryCodes: string[];
@@ -97,9 +95,9 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
       merchant: { status: 'ONBOARDING' },
     });
     // El secreto no se guarda en claro.
-    const user = await db.query.merchantUsers.findFirst({
-      where: eq(s.merchantUsers.email, email),
-    });
+    const user = (
+      await db.select().from(idn.merchantUsers).where(eq(idn.merchantUsers.email, email))
+    )[0];
     expect(user!.mfaSecretEnc).not.toContain(secret);
   });
 
@@ -139,11 +137,11 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
   });
 
   it('bloquea la cuenta tras 5 códigos incorrectos', async () => {
-    const merchant = await db.query.merchantUsers.findFirst({
-      where: eq(s.merchantUsers.email, email),
-    });
+    const merchant = (
+      await db.select().from(idn.merchantUsers).where(eq(idn.merchantUsers.email, email))
+    )[0];
     const lockedEmail = `bloqueo-${suffix}@e2e.test`;
-    await db.insert(s.merchantUsers).values({
+    await db.insert(idn.merchantUsers).values({
       merchantId: merchant!.merchantId,
       email: lockedEmail,
       passwordHash: await hashPassword(password),
@@ -167,11 +165,11 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
   });
 
   it('una sesión de OWNER sin doble factor (anterior a M0) ya no vale', async () => {
-    const merchant = await db.query.merchantUsers.findFirst({
-      where: eq(s.merchantUsers.email, email),
-    });
+    const merchant = (
+      await db.select().from(idn.merchantUsers).where(eq(idn.merchantUsers.email, email))
+    )[0];
     const [legacy] = await db
-      .insert(s.merchantUsers)
+      .insert(idn.merchantUsers)
       .values({
         merchantId: merchant!.merchantId,
         email: `legacy-${suffix}@e2e.test`,
@@ -179,7 +177,7 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
         role: 'OWNER',
       })
       .returning();
-    const { accessToken } = await app.get(AuthService).issueSession({
+    const { accessToken } = await simulators!.identity.get(AuthService).issueSession({
       merchantUserId: legacy!.id,
       merchantId: legacy!.merchantId,
       role: 'OWNER',
@@ -309,11 +307,11 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
   });
 
   it('un MANAGER no ve el registro de actividad', async () => {
-    const merchant = await db.query.merchantUsers.findFirst({
-      where: eq(s.merchantUsers.email, email),
-    });
+    const merchant = (
+      await db.select().from(idn.merchantUsers).where(eq(idn.merchantUsers.email, email))
+    )[0];
     const [manager] = await db
-      .insert(s.merchantUsers)
+      .insert(idn.merchantUsers)
       .values({
         merchantId: merchant!.merchantId,
         email: `manager-${suffix}@e2e.test`,
@@ -323,10 +321,10 @@ describe('M0: registro del comercio con doble factor y alta de local y mesas (E2
       .returning();
     // Sesión emitida directamente: aquí se prueba el rol, no el login.
     await db
-      .update(s.merchantUsers)
+      .update(idn.merchantUsers)
       .set({ mfaEnabled: true })
-      .where(eq(s.merchantUsers.id, manager!.id));
-    const { accessToken } = await app.get(AuthService).issueSession({
+      .where(eq(idn.merchantUsers.id, manager!.id));
+    const { accessToken } = await simulators!.identity.get(AuthService).issueSession({
       merchantUserId: manager!.id,
       merchantId: manager!.merchantId,
       role: 'MANAGER',
