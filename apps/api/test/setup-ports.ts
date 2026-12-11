@@ -7,7 +7,7 @@
 // vez): reservar puertos libres y soltarlos dejaba una carrera entre ficheros en paralelo.
 const worker = Number(process.env.VITEST_POOL_ID ?? 1);
 const base = 24_000 + worker * 10;
-const [api, psp, pos, audit] = [base, base + 1, base + 2, base + 3];
+const [api, psp, pos, audit, analytics] = [base, base + 1, base + 2, base + 3, base + 4];
 
 process.env.TEST_API_PORT = String(api);
 // Adónde entrega el PSP simulado los webhooks: la API de este fichero de tests.
@@ -15,5 +15,6 @@ process.env.API_BASE_URL = `http://localhost:${api}`;
 process.env.FAKE_PSP_URL = `http://localhost:${psp}`;
 process.env.FAKE_POS_URL = `http://localhost:${pos}`;
 process.env.TEST_AUDIT_URL = `http://localhost:${audit}`;
+process.env.TEST_ANALYTICS_URL = `http://localhost:${analytics}`;
 // El simulador de caja y los servicios piden a la API sesiones, locales, mesas y QR de cobro (/v1/internal/*).
 process.env.API_INTERNAL_URL = `http://localhost:${api}`;

@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { createAnalyticsApp } from '@comercechat/analytics';
 import { createAuditApp } from '@comercechat/audit';
 import { createFakePosApp } from '@comercechat/fake-pos';
 import { createFakePspApp } from '@comercechat/fake-psp';
@@ -16,10 +17,14 @@ export const fakePos = () => request(process.env.FAKE_POS_URL!);
 /** Peticiones al servicio audit (registro de actividad), como las enrutaría el gateway. */
 export const audit = () => request(process.env.TEST_AUDIT_URL!);
 
+/** Peticiones al servicio analytics (analítica del panel), como las enrutaría el gateway. */
+export const analytics = () => request(process.env.TEST_ANALYTICS_URL!);
+
 const FACTORIES: [string, (opts: { logger: false }) => Promise<INestApplication>][] = [
   ['FAKE_PSP_URL', createFakePspApp],
   ['FAKE_POS_URL', createFakePosApp],
   ['TEST_AUDIT_URL', createAuditApp],
+  ['TEST_ANALYTICS_URL', createAnalyticsApp],
 ];
 
 /**

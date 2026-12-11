@@ -15,7 +15,7 @@ import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 import { fakePspSessions } from '@comercechat/fake-psp';
-import { apiPort, fakePsp, startServices } from './simulators.js';
+import { analytics, apiPort, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
@@ -414,7 +414,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     // La analítica y los contadores de la promoción se alimentan por eventos (ADR-029).
     const a = await until(
       () =>
-        http()
+        analytics()
           .get('/v1/merchant/analytics?period=today')
           .set('authorization', `Bearer ${merchantToken}`),
       (r) => r.body.current?.payments === 3 && r.body.current?.identifiedCustomers === 1,

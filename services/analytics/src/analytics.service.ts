@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type { AnalyticsPeriod, AnalyticsTotals, AnalyticsView } from '@comercechat/shared-types';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
-import { DB, type Database } from '../db/client.js';
-import { OutboxRelayService } from '@comercechat/service-kit';
-import { paymentFacts } from './schema/analytics.js';
+import { DomainEventsConsumer } from '@comercechat/service-kit';
+import { DB, type Database } from './db/db.module.js';
+import { paymentFacts } from './db/schema.js';
 
 const DAYS: Record<AnalyticsPeriod, number> = { today: 1, week: 7, month: 30 };
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,12 +17,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class AnalyticsService implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Database,
-    private readonly relay: OutboxRelayService,
+    private readonly events: DomainEventsConsumer,
   ) {}
 
   onModuleInit(): void {
     // Idempotentes: un evento repetido no duplica ni cambia nada.
-    this.relay.on('analytics', 'PaymentCaptured.v1', async ({ payload: p }) => {
+    this.events.on('analytics', 'PaymentCaptured.v1', async ({ payload: p }) => {
       await this.db
         .insert(paymentFacts)
         .values({
@@ -36,7 +36,7 @@ export class AnalyticsService implements OnModuleInit {
         })
         .onConflictDoNothing();
     });
-    this.relay.on('analytics', 'PaymentUserAssigned.v1', async ({ payload: p }) => {
+    this.events.on('analytics', 'PaymentUserAssigned.v1', async ({ payload: p }) => {
       await this.db
         .update(paymentFacts)
         .set({ userId: p.userId })

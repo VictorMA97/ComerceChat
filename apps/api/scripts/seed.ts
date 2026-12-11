@@ -7,6 +7,7 @@ import { POC_TOTP_SECRET } from '../src/identity/auth/poc-mfa.js';
 import { newId, encryptPii, hashPii } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 // El simulador de caja es un servicio aparte (MS F3); el seed local escribe también sus tablas.
+import { paymentFacts } from '@comercechat/analytics/schema';
 import * as pos from '@comercechat/fake-pos/schema';
 import { FAKE_POS_MENU } from '@comercechat/fake-pos';
 import { generateShortCode, qrUrl, signQr } from '../src/merchant-venues/qr/qr-signature.js';
@@ -334,7 +335,7 @@ try {
             })
             .returning();
           // Modelo de lectura de la analítica, que en marcha alimenta PaymentCaptured.v1 (ADR-029).
-          await tx.insert(s.paymentFacts).values({
+          await tx.insert(paymentFacts).values({
             paymentId: payment!.id,
             merchantId: payment!.merchantId,
             userId: payment!.userId,

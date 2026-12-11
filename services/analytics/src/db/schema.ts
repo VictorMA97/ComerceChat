@@ -1,5 +1,7 @@
-import { analyticsSchema } from './pg-schema.js';
-import { bigint, index, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, index, pgSchema, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+/** Esquema de Postgres del servicio analytics (ADR-029). Solo este servicio usa sus tablas. */
+export const analyticsSchema = pgSchema('analytics');
 
 /**
  * Modelo de lectura de la analítica del comercio (FR-ANA-01), alimentado por `PaymentCaptured.v1` y

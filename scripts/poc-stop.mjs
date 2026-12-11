@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 
 // El 4000 es del gateway nginx: lo para `pnpm poc:infra stop`, junto con el resto de la infraestructura.
-const PORTS = [3000, 3001, 4100, 4106, 4108, 4109];
+const PORTS = [3000, 3001, 4100, 4106, 4107, 4108, 4109];
 
 function pidsListening() {
   let out;

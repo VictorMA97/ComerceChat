@@ -36,6 +36,13 @@
       "when": 1796991180738,
       "tag": "0004_audit_service",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796991411115,
+      "tag": "0005_analytics_service",
+      "breakpoints": true
     }
   ]
 }
