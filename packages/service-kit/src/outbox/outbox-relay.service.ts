@@ -18,19 +18,10 @@ import { DB, type Database } from '../db/database.js';
 import { outboxEvents } from '../db/platform.js';
 import { QueueService } from '../queue/queue.service.js';
 import type { NewJob } from '../queue/queue.types.js';
+import { type DomainEventJob, DomainEventsConsumer } from './domain-events-consumer.js';
 
 const RELAY_INTERVAL_MS = 300;
 const BATCH = 100;
-
-export interface DomainEventJob<T extends DomainEventType = DomainEventType> {
-  outboxId: string;
-  type: T;
-  aggregate: string;
-  aggregateId: string;
-  payload: DomainEvents[T];
-}
-
-type Handler = (event: DomainEventJob) => Promise<void>;
 
 /**
  * Publica los eventos del outbox (ARCHITECTURE §5) en la cola de cada contexto suscrito
@@ -41,36 +32,22 @@ type Handler = (event: DomainEventJob) => Promise<void>;
 @Injectable()
 export class OutboxRelayService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(OutboxRelayService.name);
-  private readonly handlers = new Map<Consumer, Map<DomainEventType, Handler[]>>();
   private timer?: NodeJS.Timeout;
   private running = false;
 
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly queues: QueueService,
+    private readonly consumer: DomainEventsConsumer = new DomainEventsConsumer(queues),
   ) {}
 
-  /**
-   * Suscribe un manejador de `consumer` a un tipo de evento. Debe figurar en `SUBSCRIPTIONS` y ser
-   * idempotente: puede ejecutarse más de una vez. Llamar en `onModuleInit`.
-   */
+  /** Suscribe un manejador a los eventos de `consumer` (ver `DomainEventsConsumer.on`). */
   on<T extends DomainEventType>(
     consumer: Consumer,
     type: T,
     handler: (event: DomainEventJob<T>) => Promise<void>,
   ): void {
-    if (!SUBSCRIPTIONS[type].includes(consumer)) {
-      throw new Error(`${consumer} no está suscrito a ${type}: añádelo en contracts/events.ts`);
-    }
-    let byType = this.handlers.get(consumer);
-    if (!byType) {
-      byType = new Map();
-      this.handlers.set(consumer, byType);
-      this.queues.registerWorker(domainEventsQueue(consumer), (job) =>
-        this.dispatch(consumer, job.data as DomainEventJob),
-      );
-    }
-    byType.set(type, [...(byType.get(type) ?? []), handler as Handler]);
+    this.consumer.on(consumer, type, handler);
   }
 
   onApplicationBootstrap(): void {
@@ -143,17 +120,5 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
     } finally {
       this.running = false;
     }
-  }
-
-  private async dispatch(consumer: Consumer, event: DomainEventJob): Promise<void> {
-    const handlers = this.handlers.get(consumer)?.get(event.type) ?? [];
-    if (handlers.length === 0) {
-      // Suscrito en el catálogo pero sin manejador en este proceso: se descarta con aviso.
-      this.logger.warn(
-        `${consumer} no tiene manejador para ${event.type} (evento ${event.outboxId})`,
-      );
-      return;
-    }
-    for (const handler of handlers) await handler(event);
   }
 }

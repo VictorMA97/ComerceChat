@@ -8,13 +8,13 @@
     "dev": "nest start --watch --preserveWatchOutput",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src test && depcruise src --config .dependency-cruiser.cjs --ignore-known",
+    "lint": "eslint src test scripts && depcruise src --config .dependency-cruiser.cjs --ignore-known",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
-    "db:seed": "tsx src/db/seed.ts",
+    "db:seed": "tsx scripts/seed.ts",
     "db:reset": "tsx src/db/reset.ts"
   },
   "dependencies": {
@@ -43,6 +43,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@comercechat/analytics": "workspace:*",
+    "@comercechat/audit": "workspace:*",
+    "@comercechat/fake-pos": "workspace:*",
+    "@comercechat/fake-psp": "workspace:*",
+    "@comercechat/realtime": "workspace:*",
     "@nestjs/cli": "^12.0.8",
     "@nestjs/testing": "^12.1.3",
     "@swc/core": "^1.16.18",

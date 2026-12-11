@@ -1,6 +1,8 @@
 // Regresiones de la auditoría de seguridad: OTP atómico, límites de peticiones, sesiones revocables,
 // validación de objetos anidados, cupones con la reserva caducada e importe del webhook.
 import 'reflect-metadata';
+import { auditLogs } from '@comercechat/audit/schema';
+import * as pos from '@comercechat/fake-pos/schema';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -13,11 +15,8 @@ import { CLIENT_IP_HEADER, PROXY_AUTH_HEADER } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import {
-  FAKE_PSP_SIGNATURE_HEADER,
-  signFakePspPayload,
-} from '../src/fake-psp/fake-psp-signature.js';
-import { FakePspService } from '../src/fake-psp/fake-psp.service.js';
+import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
+import { apiPort, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
@@ -50,6 +49,7 @@ describe('Seguridad (E2E)', () => {
   const codes = new Map<string, string>();
   const env = loadEnv();
   const http = () => request(app.getHttpServer());
+  let simulators: { close: () => Promise<void> } | undefined;
   /** Petición como si llegara desde Next con la IP `ip` del navegador. */
   const via = <T extends request.Test>(r: T, ip = freshIp()) =>
     r.set(PROXY_AUTH_HEADER, env.INTERNAL_PROXY_SECRET).set(CLIENT_IP_HEADER, ip);
@@ -91,11 +91,11 @@ describe('Seguridad (E2E)', () => {
       const code = (await app.get(QrService).issueTableQr(tx, { locationId, tableId: t!.id }))
         .shortCode;
       const [bill] = await tx
-        .insert(s.fakePosBills)
+        .insert(pos.fakePosBills)
         .values({ locationId, externalTableId: label })
         .returning();
       await tx
-        .insert(s.fakePosBillItems)
+        .insert(pos.fakePosBillItems)
         .values({ billId: bill!.id, name: 'Menú', qty: 1, unitPriceCents: cents });
       return code;
     });
@@ -108,18 +108,14 @@ describe('Seguridad (E2E)', () => {
   };
 
   beforeAll(async () => {
+    simulators = await startServices();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(OTP_SENDER)
       .useValue({ send: async (p: string, c: string) => void codes.set(p, c) })
       .compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureApi(app, env);
-    await app.listen(0);
-    app
-      .get(FakePspService)
-      .setWebhookTarget(
-        `${(await app.getUrl()).replace('[::1]', 'localhost')}/v1/webhooks/psp/fake`,
-      );
+    await app.listen(apiPort());
     db = app.get<Database>(DB);
     const [m] = await db
       .insert(s.merchants)
@@ -142,10 +138,11 @@ describe('Seguridad (E2E)', () => {
       })
       .returning();
     locationId = loc!.id;
-    await db.insert(s.fakePosLocations).values({ locationId, healthy: true });
+    await db.insert(pos.fakePosLocations).values({ locationId, healthy: true });
   });
 
   afterAll(async () => {
+    await simulators?.close();
     await app?.close();
   });
 
@@ -232,7 +229,7 @@ describe('Seguridad (E2E)', () => {
       expect(r.status).toBe(429);
       expect(r.body.code).toBe('LOGIN_LOCKED');
       // En la auditoría no queda el email en claro: ni en audit_logs ni en los eventos que la llevan.
-      const audits = await db.select().from(s.auditLogs);
+      const audits = await db.select().from(auditLogs);
       expect(JSON.stringify(audits)).not.toContain(u.email);
       const pending = await db
         .select()

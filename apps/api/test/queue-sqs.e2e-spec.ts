@@ -1,6 +1,7 @@
 // Colas en SQS (ADR-026) contra ElasticMQ (servicio `sqs` de docker compose): reintentos, DLQ y un
 // cobro completo pasando por las tres colas de trabajo (webhook simulado, eventos del PSP, outbox).
 import 'reflect-metadata';
+import * as pos from '@comercechat/fake-pos/schema';
 import { configureApi } from '../src/configure-api.js';
 import { GetQueueUrlCommand, ReceiveMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { type INestApplication, Logger } from '@nestjs/common';
@@ -13,7 +14,7 @@ import { QueueName, SqsTransport } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { FakePspService } from '../src/fake-psp/fake-psp.service.js';
+import { apiPort, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 
 // Cada fichero de test corre en su propio proceso: el entorno se lee al crear la app.
@@ -124,17 +125,16 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
   let db: Database;
   let code: string;
   const http = () => request(app.getHttpServer());
+  let simulators: { close: () => Promise<void> } | undefined;
 
   beforeAll(async () => {
+    simulators = await startServices();
     const env = loadEnv();
     expect(env.QUEUE_DRIVER).toBe('sqs');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureApi(app, env);
-    await app.listen(0);
-    app
-      .get(FakePspService)
-      .setWebhookTarget(`${await app.getUrl()}/v1/webhooks/psp/fake`.replace('[::1]', 'localhost'));
+    await app.listen(apiPort());
     db = app.get<Database>(DB);
 
     const [m] = await db
@@ -156,18 +156,18 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
         category: 'restaurant',
       })
       .returning();
-    await db.insert(s.fakePosLocations).values({ locationId: loc!.id, healthy: true });
+    await db.insert(pos.fakePosLocations).values({ locationId: loc!.id, healthy: true });
     code = await db.transaction(async (tx) => {
       const [t] = await tx
         .insert(s.tables)
         .values({ locationId: loc!.id, label: 'Q1', externalTableId: 'Q1' })
         .returning();
       const [bill] = await tx
-        .insert(s.fakePosBills)
+        .insert(pos.fakePosBills)
         .values({ locationId: loc!.id, externalTableId: 'Q1' })
         .returning();
       await tx
-        .insert(s.fakePosBillItems)
+        .insert(pos.fakePosBillItems)
         .values({ billId: bill!.id, name: 'Caña', qty: 2, unitPriceCents: 250 });
       return (await app.get(QrService).issueTableQr(tx, { locationId: loc!.id, tableId: t!.id }))
         .shortCode;
@@ -175,6 +175,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
   });
 
   afterAll(async () => {
+    await simulators?.close();
     await app?.close();
   });
 
@@ -189,7 +190,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
       });
     expect(session.status).toBe(201);
     const sessionId = session.body.checkoutUrl.split('/').pop();
-    const done = await http()
+    const done = await fakePsp()
       .post(`/v1/fake-psp/sessions/${sessionId}/complete`)
       .send({ outcome: 'succeed' });
     expect(done.status).toBe(200);
@@ -201,8 +202,8 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
     expect(payment!.status).toBe('CAPTURED');
     const posPayments = await db
       .select()
-      .from(s.fakePosPayments)
-      .where(eq(s.fakePosPayments.reference, session.body.paymentId));
+      .from(pos.fakePosPayments)
+      .where(eq(pos.fakePosPayments.reference, session.body.paymentId));
     expect(posPayments).toHaveLength(1);
   });
 });
