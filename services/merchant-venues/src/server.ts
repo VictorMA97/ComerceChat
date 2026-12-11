@@ -1,8 +1,8 @@
-import { type INestApplication, Logger } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { configureApp } from '@comercechat/service-kit';
+import { configureApp, startService } from '@comercechat/service-kit';
 import { AppModule } from './app.module.js';
-import { loadEnv } from './config/env.js';
+import { type Env, loadEnv } from './config/env.js';
 
 /** Configuración HTTP común del servicio (servidor y tests de la API, que lo levantan en proceso). */
 export function configureVenuesApp(app: INestApplication): void {
@@ -19,9 +19,17 @@ export async function createVenuesApp(opts: { logger?: false } = {}): Promise<IN
   return app;
 }
 
-export async function startServer(): Promise<void> {
-  const app = await createVenuesApp();
-  const port = loadEnv().MERCHANT_VENUES_PORT;
-  await app.listen(port);
-  Logger.log(`Servicio merchant-venues en http://localhost:${port}/v1`, 'Bootstrap');
+/** Arranca el servicio según `PROCESS_ROLE` (HTTP, worker o ambos), tras la telemetría. */
+export function startServer(
+  env: Env,
+  stopTelemetry: () => Promise<void>,
+): Promise<INestApplication> {
+  return startService({
+    appModule: AppModule,
+    label: 'Servicio merchant-venues',
+    port: env.MERCHANT_VENUES_PORT,
+    env,
+    stopTelemetry,
+    configure: configureVenuesApp,
+  });
 }

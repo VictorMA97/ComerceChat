@@ -1,22 +1,35 @@
-import { type INestApplication, Logger } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { configureApp } from '@comercechat/service-kit';
+import { configureApp, startService } from '@comercechat/service-kit';
 import { AppModule } from './app.module.js';
-import { loadEnv } from './config/env.js';
+import { type Env, loadEnv } from './config/env.js';
 
-/** Crea la app (sin escuchar). La usan `main.ts` y los tests de la API, que la levantan en proceso. */
-export async function createRealtimeApp(opts: { logger?: false } = {}): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, { logger: opts.logger });
+/** Configuración HTTP del servicio: prefijo, seguridad, errores y Swagger. */
+function configureService(app: INestApplication): void {
   configureApp(app, loadEnv(), {
     title: 'ComerceChat · realtime',
     description: 'Avisos en tiempo real por SSE (ARCHITECTURE §12). Se llama a través del gateway.',
   });
+}
+
+/** Crea la app (sin escuchar). La usan `main.ts` y los tests de la API, que la levantan en proceso. */
+export async function createRealtimeApp(opts: { logger?: false } = {}): Promise<INestApplication> {
+  const app = await NestFactory.create(AppModule, { logger: opts.logger });
+  configureService(app);
   return app;
 }
 
-export async function startServer(): Promise<void> {
-  const app = await createRealtimeApp();
-  const port = loadEnv().REALTIME_PORT;
-  await app.listen(port);
-  Logger.log(`Servicio realtime en http://localhost:${port}/v1`, 'Bootstrap');
+/** Arranca el servicio según `PROCESS_ROLE` (HTTP, worker o ambos), tras la telemetría. */
+export function startServer(
+  env: Env,
+  stopTelemetry: () => Promise<void>,
+): Promise<INestApplication> {
+  return startService({
+    appModule: AppModule,
+    label: 'Servicio realtime',
+    port: env.REALTIME_PORT,
+    env,
+    stopTelemetry,
+    configure: configureService,
+  });
 }

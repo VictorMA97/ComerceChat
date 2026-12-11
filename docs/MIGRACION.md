@@ -336,7 +336,7 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 Antes era la F7 de este hito. Desde el 13-nov-2026 es la última fase del proyecto: el hito MS termina con F6.
 - Imágenes, clúster k3d, manifiestos Kustomize y overlay local ([§3.5](#fase-final)).
 - `pnpm k8s:up`, `pnpm k8s:seed` y `pnpm k8s:down`.
-- Pendiente antes de separar procesos: hoy solo table-payments arranca sin HTTP con `PROCESS_ROLE=worker` y vacía las trazas al apagarse; el resto de servicios levanta siempre el servidor HTTP (sus workers sí respetan `PROCESS_ROLE`) `[HECHO]`.
+- Separar procesos ya es posible: todos los servicios arrancan con `startService` (service-kit), que con `PROCESS_ROLE=worker` no abre el puerto y vacía las trazas al apagar. Cada servicio puede desplegarse como `Deployment` HTTP y otro worker con la misma imagen `[HECHO]`.
 - **Hecho cuando:** `pnpm e2e` pasa contra el despliegue en k3d, y un comercio de pruebas se registra con doble factor y crea un local con mesas en k3d (la condición de «hecho» de M0, con k3d en lugar de staging en AWS).
 
 **Total orientativo:** 16–22 días de trabajo hasta F6, más 2–3 de la fase final `[HIPÓTESIS]`.
