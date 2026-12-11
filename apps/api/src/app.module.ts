@@ -30,7 +30,7 @@ import { VenuesModule } from './merchant-venues/venues/venues.module.js';
     ThrottlingModule,
     QueueModule,
     RealtimePublisherModule,
-    OutboxModule,
+    OutboxModule.forRoot(),
     AuthModule,
     VenuesPublicModule,
     TablePaymentsPublicModule,

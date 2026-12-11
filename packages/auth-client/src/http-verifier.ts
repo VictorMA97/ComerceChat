@@ -1,5 +1,12 @@
-import type { InternalHttpClient } from '@comercechat/service-kit';
-import type { MerchantPrincipal, MerchantSessionVerifier } from './merchant.js';
+import type { Provider } from '@nestjs/common';
+import { InternalHttpClient } from '@comercechat/service-kit';
+import { ENV, type Env } from '@comercechat/service-kit/config';
+import {
+  MERCHANT_SESSION_VERIFIER,
+  type MerchantPrincipal,
+  type MerchantSessionVerifier,
+} from './merchant.js';
+import { USER_SESSION_VERIFIER, type UserSessionVerifier } from './user.js';
 
 /**
  * `MerchantSessionVerifier` por HTTP: pregunta a identity (`POST /v1/internal/sessions/merchant`).
@@ -17,3 +24,37 @@ export class HttpMerchantSessionVerifier implements MerchantSessionVerifier {
     return principal;
   }
 }
+
+/**
+ * `UserSessionVerifier` por HTTP: pregunta a identity (`POST /v1/internal/sessions/user`) con los
+ * mismos criterios que en proceso (firma, revocación y estado de la cuenta). Sin token no llama.
+ */
+export class HttpUserSessionVerifier implements UserSessionVerifier {
+  constructor(private readonly identity: InternalHttpClient) {}
+
+  async verifyUserToken(token: string | undefined): Promise<string | null> {
+    if (!token) return null;
+    const { userId } = await this.identity.post<{ userId: string | null }>(
+      '/v1/internal/sessions/user',
+      { token },
+    );
+    return userId;
+  }
+}
+
+const identityClient = (env: Env) =>
+  new InternalHttpClient('identity', env.IDENTITY_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET);
+
+/** Sesiones del panel validadas en identity (`IDENTITY_INTERNAL_URL`): para los `providers`. */
+export const httpMerchantSessionVerifier: Provider = {
+  provide: MERCHANT_SESSION_VERIFIER,
+  inject: [ENV],
+  useFactory: (env: Env) => new HttpMerchantSessionVerifier(identityClient(env)),
+};
+
+/** Sesiones del comensal validadas en identity (`IDENTITY_INTERNAL_URL`): para los `providers`. */
+export const httpUserSessionVerifier: Provider = {
+  provide: USER_SESSION_VERIFIER,
+  inject: [ENV],
+  useFactory: (env: Env) => new HttpUserSessionVerifier(identityClient(env)),
+};

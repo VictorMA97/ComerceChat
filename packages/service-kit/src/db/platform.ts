@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { bigint, index, jsonb, pgSchema, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  index,
+  jsonb,
+  type PgSchema,
+  pgSchema,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { createdAt, id, updatedAt } from './columns.js';
 
 /**
@@ -8,26 +17,36 @@ import { createdAt, id, updatedAt } from './columns.js';
  */
 export const platformSchema = pgSchema('platform');
 
-/** Patrón outbox: los eventos de dominio se escriben en la misma transacción (ARCHITECTURE §5). */
-export const outboxEvents = platformSchema.table(
-  'outbox_events',
-  {
-    id: id(),
-    aggregate: text('aggregate').notNull(),
-    aggregateId: text('aggregate_id').notNull(),
-    type: text('type').notNull(),
-    payload: jsonb('payload').notNull(),
-    /** Contexto de traza (W3C) de la operación que creó el evento, para seguirlo de punta a punta. */
-    traceContext: jsonb('trace_context').$type<Record<string, string>>(),
-    createdAt: createdAt(),
-    publishedAt: timestamp('published_at', { withTimezone: true }),
-  },
-  (t) => [
-    index('outbox_events_unpublished_idx')
-      .on(t.createdAt)
-      .where(sql`${t.publishedAt} is null`),
-  ],
-);
+/**
+ * Patrón outbox: los eventos de dominio se escriben en la misma transacción (ARCHITECTURE §5). Cada
+ * servicio tiene su tabla en su esquema (MIGRACION §3.4): la declara con esta función en el esquema
+ * de Drizzle (para sus migraciones) y se la pasa a `OutboxModule.forRoot`.
+ */
+export const outboxEventsTable = (schema: PgSchema<string>) =>
+  schema.table(
+    'outbox_events',
+    {
+      id: id(),
+      aggregate: text('aggregate').notNull(),
+      aggregateId: text('aggregate_id').notNull(),
+      type: text('type').notNull(),
+      payload: jsonb('payload').notNull(),
+      /** Contexto de traza (W3C) de la operación que creó el evento, para seguirlo de punta a punta. */
+      traceContext: jsonb('trace_context').$type<Record<string, string>>(),
+      createdAt: createdAt(),
+      publishedAt: timestamp('published_at', { withTimezone: true }),
+    },
+    (t) => [
+      index('outbox_events_unpublished_idx')
+        .on(t.createdAt)
+        .where(sql`${t.publishedAt} is null`),
+    ],
+  );
+
+export type OutboxTable = ReturnType<typeof outboxEventsTable>;
+
+/** Outbox de lo que queda en la API (platform), hasta que cada servicio tenga el suyo. */
+export const outboxEvents: OutboxTable = outboxEventsTable(platformSchema);
 
 /** Respuestas guardadas por Idempotency-Key durante 24 h (ARCHITECTURE §11). */
 export const idempotencyKeys = platformSchema.table(

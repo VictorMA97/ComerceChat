@@ -39,6 +39,8 @@ export const baseEnvSchema = z.object({
   INTERNAL_PROXY_SECRET: secret,
   /** Secreto de las llamadas entre servicios (`/v1/internal/*`, MIGRACION §3.3). Distinto del anterior. */
   INTERNAL_SERVICE_SECRET: secret,
+  /** identity (MS F5): validación de sesiones (`/v1/internal/sessions/*`) y usuarios del comercio. */
+  IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:4101'),
 });
 
 export type Env = z.infer<typeof baseEnvSchema>;
