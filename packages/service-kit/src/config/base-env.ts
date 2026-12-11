@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 /** Secreto de al menos 32 caracteres (los genera `pnpm poc:keys`). */
@@ -41,6 +42,8 @@ export const baseEnvSchema = z.object({
   INTERNAL_SERVICE_SECRET: secret,
   /** identity (MS F5): validación de sesiones (`/v1/internal/sessions/*`) y usuarios del comercio. */
   IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:4101'),
+  /** merchant-venues (MS F5): comercios, locales, mesas y QR estáticos (`/v1/internal/venues/*`). */
+  VENUES_INTERNAL_URL: z.string().url().default('http://localhost:4102'),
 });
 
 export type Env = z.infer<typeof baseEnvSchema>;
@@ -60,6 +63,33 @@ export function baseProductionViolations(
     );
   }
   return out;
+}
+
+const WEB_QR_REFRESH_MS = 2_000;
+
+/**
+ * URL pública de la web QR. Fuera de producción se relee de `envLocalFile` (como mucho cada 2 s)
+ * para que `pnpm poc:tunnel`, cuya URL cambia si el túnel se reinicia, no obligue a reiniciar los
+ * servicios. No se usa el mtime: dos escrituras seguidas pueden compartirlo por la resolución del reloj.
+ */
+export function webQrBaseUrlReader(
+  envLocalFile: string,
+): (env: { NODE_ENV: string; WEB_QR_BASE_URL: string }) => string {
+  let cached: { readAt: number; url: string } | undefined;
+  return (env) => {
+    if (env.NODE_ENV === 'production') return env.WEB_QR_BASE_URL;
+    const now = Date.now();
+    if (!cached || now - cached.readAt > WEB_QR_REFRESH_MS) {
+      let url: string | undefined;
+      try {
+        url = /^WEB_QR_BASE_URL=(.+)$/m.exec(readFileSync(envLocalFile, 'utf8'))?.[1]?.trim();
+      } catch {
+        // Sin .env.local: se usa el valor del arranque.
+      }
+      cached = { readAt: now, url: url && URL.canParse(url) ? url : env.WEB_QR_BASE_URL };
+    }
+    return cached.url;
+  };
 }
 
 /** Token de inyección de la configuración validada del servicio. */

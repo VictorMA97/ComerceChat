@@ -7,7 +7,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { DynamicQrView, FloorView, TableBill } from '@comercechat/shared-types';
 import { AppError } from '@comercechat/service-kit';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 import { DynamicQrService } from '../dynamic-qr/dynamic-qr.service.js';
 import { FloorService } from './floor.service.js';
 import { TableBillService } from './table-bill.service.js';
@@ -35,7 +35,7 @@ export class FloorController {
     private readonly floorService: FloorService,
     private readonly bills: TableBillService,
     private readonly dynamicQr: DynamicQrService,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   @Post('tables/:tableId/payment-qr')

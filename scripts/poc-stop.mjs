@@ -1,10 +1,10 @@
-// Para la PoC local: termina los procesos que escuchan en los puertos de la app (3000, 3001, 4100, los servicios 4101 y 4105-4109) y
+// Para la PoC local: termina los procesos que escuchan en los puertos de la app (3000, 3001, 4100, los servicios 4101, 4102 y 4105-4109) y
 // los procesos de la API que hayan quedado huérfanos. Útil si `pnpm dev` no se cerró del todo.
 // Uso: pnpm poc:stop
 import { execFileSync } from 'node:child_process';
 
 // El 4000 es del gateway nginx: lo para `pnpm poc:infra stop`, junto con el resto de la infraestructura.
-const PORTS = [3000, 3001, 4100, 4101, 4105, 4106, 4107, 4108, 4109];
+const PORTS = [3000, 3001, 4100, 4101, 4102, 4105, 4106, 4107, 4108, 4109];
 
 function pidsListening() {
   let out;

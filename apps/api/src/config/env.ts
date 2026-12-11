@@ -1,9 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 // Subruta sin Nest: main.ts carga esta configuración antes de arrancar la telemetría (ADR-027).
-import { baseEnvSchema, baseProductionViolations, secret } from '@comercechat/service-kit/config';
+import {
+  baseEnvSchema,
+  baseProductionViolations,
+  secret,
+  webQrBaseUrlReader,
+} from '@comercechat/service-kit/config';
 import { z } from 'zod';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -30,7 +35,6 @@ const envSchema = baseEnvSchema.extend({
   PAYMENT_PROVIDER: z.enum(['fake', 'stripe']).default('fake'),
   POS_CONNECTOR: z.enum(['fake', 'manual']).default('fake'),
   STORAGE_DRIVER: z.enum(['local']).default('local'),
-  QR_HMAC_SECRET: secret,
   /** Clave Ed25519 (PKCS#8 DER, base64url) para firmar los QR dinámicos. */
   QR_SIGNING_KEY: z.string().min(40, 'falta QR_SIGNING_KEY (ejecuta pnpm poc:keys)'),
   FAKE_PSP_WEBHOOK_SECRET: secret,
@@ -105,28 +109,8 @@ export function loadEnv(): Env {
   return cached;
 }
 
-const WEB_QR_REFRESH_MS = 2_000;
-let webQrBase: { readAt: number; url: string } | undefined;
-
-/**
- * URL pública de la web QR. Fuera de producción se relee de .env.local (como mucho cada 2 s) para que
- * `pnpm poc:tunnel`, cuya URL cambia si el túnel se reinicia, no obligue a reiniciar la API.
- * No se usa el mtime: dos escrituras seguidas pueden compartirlo por la resolución del reloj.
- */
-export function webQrBaseUrl(env: Env): string {
-  if (env.NODE_ENV === 'production') return env.WEB_QR_BASE_URL;
-  const now = Date.now();
-  if (!webQrBase || now - webQrBase.readAt > WEB_QR_REFRESH_MS) {
-    let url: string | undefined;
-    try {
-      url = /^WEB_QR_BASE_URL=(.+)$/m.exec(readFileSync(envLocalFile, 'utf8'))?.[1]?.trim();
-    } catch {
-      // Sin .env.local: se usa el valor del arranque.
-    }
-    webQrBase = { readAt: now, url: url && URL.canParse(url) ? url : env.WEB_QR_BASE_URL };
-  }
-  return webQrBase.url;
-}
+/** URL pública de la web QR, releída de .env.local fuera de producción (service-kit). */
+export const webQrBaseUrl: (env: Env) => string = webQrBaseUrlReader(envLocalFile);
 
 // El mismo token que inyectan los módulos de @comercechat/service-kit.
 export { ENV } from '@comercechat/service-kit/config';

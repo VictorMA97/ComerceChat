@@ -23,7 +23,7 @@ import {
   pointsLedgerEntries,
   promotions,
 } from './schema/loyalty.js';
-import { VenuesDirectory } from '../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../clients/venues.module.js';
 import {
   type CapturedPayment,
   PaymentsDirectory,
@@ -43,7 +43,7 @@ export class LoyaltyService implements OnModuleInit, OnApplicationBootstrap {
     @Inject(DB) private readonly db: Database,
     private readonly coupons: CouponIssuer,
     private readonly payments: PaymentsDirectory,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
     private readonly relay: OutboxRelayService,
     private readonly queues: QueueService,
     private readonly idempotency: IdempotencyService,

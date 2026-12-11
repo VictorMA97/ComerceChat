@@ -2,23 +2,22 @@
 // Crea su propio comercio con emails únicos, así que no interfiere con los datos de `pnpm db:seed`.
 import 'reflect-metadata';
 import { hashPassword } from '@comercechat/identity';
-import { apiPort, identity, startServices } from './simulators.js';
+import { apiPort, identity, issueTableQr, routed, startServices } from './simulators.js';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
-import * as s from '../src/db/schema/index.js';
+import * as ven from '@comercechat/merchant-venues/schema';
 import * as idn from '@comercechat/identity/schema';
-import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
 
 describe('Comercio: autenticación, mesas y QR (E2E)', () => {
   let app: INestApplication;
   let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
+  const http = routed(() => app);
   const suffix = Date.now().toString(36);
   const owner = `owner-${suffix}@e2e.test`;
   const staff = `staff-${suffix}@e2e.test`;
@@ -35,11 +34,10 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
     await app.listen(apiPort());
 
     const db = app.get<Database>(DB);
-    const qrService = app.get(QrService);
     const passwordHash = await hashPassword('secreto123');
     await db.transaction(async (tx) => {
       const [m] = await tx
-        .insert(s.merchants)
+        .insert(ven.merchants)
         .values({
           legalName: 'E2E S.L.',
           taxId: 'B99999999',
@@ -52,7 +50,7 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
         { merchantId: m!.id, email: staff, passwordHash, role: 'STAFF' },
       ]);
       const [loc] = await tx
-        .insert(s.merchantLocations)
+        .insert(ven.merchantLocations)
         .values({
           merchantId: m!.id,
           name: 'Local E2E',
@@ -62,11 +60,11 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
         })
         .returning();
       const [t] = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values({ locationId: loc!.id, label: 'Mesa 1' })
         .returning();
       tableId = t!.id;
-      const qr = await qrService.issueTableQr(tx, { locationId: loc!.id, tableId });
+      const qr = await issueTableQr(simulators!, tx, { locationId: loc!.id, tableId });
       shortCode = qr.shortCode;
     });
   });
@@ -98,7 +96,7 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
   });
 
   it('lista las mesas del comercio con su QR activo', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await http()
       .get('/v1/merchant/locations')
       .set('authorization', `Bearer ${await login(owner)}`);
     expect(res.status).toBe(200);
@@ -109,7 +107,7 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
   });
 
   it('resuelve el QR público con la identidad del comercio', async () => {
-    const res = await request(app.getHttpServer()).get(`/v1/qr/${shortCode}`);
+    const res = await http().get(`/v1/qr/${shortCode}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       merchant: { brandName: `E2E ${suffix}` },
@@ -118,24 +116,20 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
   });
 
   it('impide a STAFF regenerar QR', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await http()
       .post(`/v1/merchant/tables/${tableId}/qr/regenerate`)
       .set('authorization', `Bearer ${await login(staff)}`);
     expect(res.status).toBe(403);
   });
 
   it('al regenerar, el QR anterior deja de funcionar al momento', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await http()
       .post(`/v1/merchant/tables/${tableId}/qr/regenerate`)
       .set('authorization', `Bearer ${await login(owner)}`);
     expect(res.status).toBe(201);
     expect(res.body.shortCode).not.toBe(shortCode);
 
-    expect((await request(app.getHttpServer()).get(`/v1/qr/${shortCode}`)).body.code).toBe(
-      'QR_INVALID',
-    );
-    expect((await request(app.getHttpServer()).get(`/v1/qr/${res.body.shortCode}`)).status).toBe(
-      200,
-    );
+    expect((await http().get(`/v1/qr/${shortCode}`)).body.code).toBe('QR_INVALID');
+    expect((await http().get(`/v1/qr/${res.body.shortCode}`)).status).toBe(200);
   });
 });

@@ -8,7 +8,7 @@
 // Las violaciones que quedan por resolver en F1 están en .dependency-cruiser-known-violations.json:
 // `pnpm lint` falla con cualquier violación nueva. Al terminar F1 ese fichero queda vacío.
 
-const CONTEXTS = 'merchant-venues|table-payments|loyalty';
+const CONTEXTS = 'table-payments|loyalty';
 const SHARED = 'clients|config|db|pos';
 
 /** Ficheros que montan la aplicación o el esquema completos: pueden importar cualquier contexto. */

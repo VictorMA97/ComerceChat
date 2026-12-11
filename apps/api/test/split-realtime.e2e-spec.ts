@@ -14,10 +14,18 @@ import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as ven from '@comercechat/merchant-venues/schema';
 import * as idn from '@comercechat/identity/schema';
 import { hashPassword } from '@comercechat/identity';
-import { apiPort, fakePos, fakePsp, realtimeUrl, routed, startServices } from './simulators.js';
-import { QrService } from '../src/merchant-venues/qr/qr.service.js';
+import {
+  apiPort,
+  fakePos,
+  fakePsp,
+  issueTableQr,
+  realtimeUrl,
+  routed,
+  startServices,
+} from './simulators.js';
 
 const suffix = Date.now().toString(36);
 
@@ -78,13 +86,12 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
   let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
 
   async function tableWithBill(label: string, items: [string, number, number][]) {
-    const qrService = app.get(QrService);
     return db.transaction(async (tx) => {
       const [t] = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values({ locationId, label, externalTableId: label })
         .returning();
-      const code = (await qrService.issueTableQr(tx, { locationId, tableId: t!.id })).shortCode;
+      const code = (await issueTableQr(simulators!, tx, { locationId, tableId: t!.id })).shortCode;
       const [bill] = await tx
         .insert(posDb.fakePosBills)
         .values({ locationId, externalTableId: label })
@@ -125,7 +132,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     db = app.get<Database>(DB);
 
     const [m] = await db
-      .insert(s.merchants)
+      .insert(ven.merchants)
       .values({
         legalName: 'Split S.L.',
         taxId: 'B77777777',
@@ -134,7 +141,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
       })
       .returning();
     const [loc] = await db
-      .insert(s.merchantLocations)
+      .insert(ven.merchantLocations)
       .values({
         merchantId: m!.id,
         name: 'Local split',

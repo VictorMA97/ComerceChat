@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { FloorTableStatus, FloorView } from '@comercechat/shared-types';
 import { and, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import { DB, type Database } from '../../db/client.js';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 import { orders } from '../schema/orders.js';
 import { payments } from '../schema/payments.js';
 import { POS_CONNECTOR, type PosConnector, PosUnavailableError } from '@comercechat/pos-connectors';
@@ -20,7 +20,7 @@ export class FloorService {
     @Inject(DB) private readonly db: Database,
     @Inject(POS_CONNECTOR) private readonly pos: PosConnector,
     private readonly bills: TableBillService,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   async floor(merchantId: string): Promise<FloorView[]> {

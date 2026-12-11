@@ -3,9 +3,9 @@ import { type MerchantPrincipal } from '@comercechat/auth-client';
 import type { MerchantLoginResult } from '@comercechat/shared-types';
 import { eq } from 'drizzle-orm';
 import { AuditEmitter, AppError, newId } from '@comercechat/service-kit';
-import { ENV, type Env } from '../../config/env.js';
-import { DB, type Database } from '../../db/client.js';
-import { emailTaken, IdentityClient, normalizeEmail } from '../../clients/identity.module.js';
+import { ENV, type Env } from '../config/env.js';
+import { DB, type Database } from '../db/client.js';
+import { emailTaken, IdentityClient, normalizeEmail } from '../clients/identity-client.js';
 import { merchants } from '../schema/merchants.js';
 
 export interface MerchantRegistration {

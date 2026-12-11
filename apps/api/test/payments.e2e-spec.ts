@@ -5,15 +5,14 @@ import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { and, eq } from 'drizzle-orm';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as ven from '@comercechat/merchant-venues/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
-import { apiPort, fakePsp, startServices } from './simulators.js';
-import { QrService } from '../src/merchant-venues/qr/qr.service.js';
+import { apiPort, fakePsp, issueTableQr, routed, startServices } from './simulators.js';
 
 const suffix = Date.now().toString(36);
 const guest = `guest-p2-${suffix}-000000`;
@@ -38,18 +37,17 @@ describe('Pago de la cuenta de una mesa (E2E)', () => {
   let db: Database;
   let locationId: string;
   const qr = { full: '', dup: '', decline: '' };
-  const http = () => request(app.getHttpServer());
-  let simulators: { close: () => Promise<void> } | undefined;
+  const http = routed(() => app);
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
 
   /** Mesa enlazada con la caja simulada y con una cuenta abierta. */
   async function tableWithBill(label: string, items: [string, number, number][]): Promise<string> {
-    const qrService = app.get(QrService);
     return db.transaction(async (tx) => {
       const [t] = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values({ locationId, label, externalTableId: label })
         .returning();
-      const code = (await qrService.issueTableQr(tx, { locationId, tableId: t!.id })).shortCode;
+      const code = (await issueTableQr(simulators!, tx, { locationId, tableId: t!.id })).shortCode;
       const [bill] = await tx
         .insert(pos.fakePosBills)
         .values({ locationId, externalTableId: label })
@@ -86,7 +84,7 @@ describe('Pago de la cuenta de una mesa (E2E)', () => {
     db = app.get<Database>(DB);
 
     const [m] = await db
-      .insert(s.merchants)
+      .insert(ven.merchants)
       .values({
         legalName: 'Pagos E2E S.L.',
         taxId: 'B88888888',
@@ -95,7 +93,7 @@ describe('Pago de la cuenta de una mesa (E2E)', () => {
       })
       .returning();
     const [loc] = await db
-      .insert(s.merchantLocations)
+      .insert(ven.merchantLocations)
       .values({
         merchantId: m!.id,
         name: 'Local pagos',

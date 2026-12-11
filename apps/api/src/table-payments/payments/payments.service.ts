@@ -25,7 +25,7 @@ import {
 import { ENV, type Env, webQrBaseUrl } from '../../config/env.js';
 import { DB, type Database, type Tx } from '../../db/client.js';
 import { coupons } from '../schema/coupons.js';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 import { orderAllocations, payments } from '../schema/payments.js';
 import { paymentQrCodes } from '../schema/payment-qr.js';
 import { DynamicQrService } from '../dynamic-qr/dynamic-qr.service.js';
@@ -76,7 +76,7 @@ export class PaymentsService implements OnApplicationBootstrap {
     private readonly realtime: RealtimePublisher,
     private readonly coupons: CouponsService,
     private readonly loyalty: LoyaltyDirectory,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {
     this.queues.registerWorker(
       QueueName.MAINTENANCE,

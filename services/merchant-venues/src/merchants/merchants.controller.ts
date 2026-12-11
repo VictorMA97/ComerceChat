@@ -10,7 +10,7 @@ import type { MerchantLoginResult, MerchantMe } from '@comercechat/shared-types'
 import { Throttle } from '@nestjs/throttler';
 import { IsEmail, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { AppError, ClientIp, RATE_LIMITS } from '@comercechat/service-kit';
-import { IdentityClient } from '../../clients/identity.module.js';
+import { IdentityClient } from '../clients/identity-client.js';
 import { VenuesDirectory } from '../public/venues-directory.js';
 import { MerchantsService } from './merchants.service.js';
 

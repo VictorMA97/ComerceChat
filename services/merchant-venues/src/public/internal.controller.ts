@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ArrayMaxSize, IsArray, IsUUID } from 'class-validator';
 import { ApiExcludeController } from '@nestjs/swagger';
-import type { LocationInfo, TableInfo, TablePlace } from '@comercechat/contracts';
+import type { LocationInfo, MerchantInfo, TableInfo, TablePlace } from '@comercechat/contracts';
 import type { QrResolution } from '@comercechat/shared-types';
 import { AppError, InternalAuthGuard } from '@comercechat/service-kit';
 import { VenuesDirectory } from './venues-directory.js';
@@ -38,6 +38,14 @@ export class VenuesInternalController {
   @HttpCode(200)
   async merchantNames(@Body() dto: MerchantIdsDto): Promise<Record<string, string>> {
     return Object.fromEntries(await this.venues.merchantNames(dto.ids));
+  }
+
+  @Get('merchants/:merchantId')
+  async merchant(@Param('merchantId', new ParseUUIDPipe()) id: string): Promise<MerchantInfo> {
+    const m = await this.venues.merchant(id);
+    if (!m)
+      throw new AppError('MERCHANT_NOT_FOUND', HttpStatus.NOT_FOUND, 'Comercio no encontrado');
+    return m;
   }
 
   @Get('merchants/:merchantId/locations')

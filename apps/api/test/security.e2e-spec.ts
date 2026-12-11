@@ -14,11 +14,11 @@ import { CLIENT_IP_HEADER, PROXY_AUTH_HEADER } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as ven from '@comercechat/merchant-venues/schema';
 import * as idn from '@comercechat/identity/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 import { hashPassword } from '@comercechat/identity';
-import { apiPort, routed, startServices } from './simulators.js';
-import { QrService } from '../src/merchant-venues/qr/qr.service.js';
+import { apiPort, issueTableQr, routed, startServices } from './simulators.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
 
 // Este fichero prueba los límites: se activan aunque vitest los desactive para el resto (cada fichero
@@ -85,11 +85,10 @@ describe('Seguridad (E2E)', () => {
   async function tableWithBill(label: string, cents: number) {
     return db.transaction(async (tx) => {
       const [t] = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values({ locationId, label, externalTableId: label })
         .returning();
-      const code = (await app.get(QrService).issueTableQr(tx, { locationId, tableId: t!.id }))
-        .shortCode;
+      const code = (await issueTableQr(simulators!, tx, { locationId, tableId: t!.id })).shortCode;
       const [bill] = await tx
         .insert(pos.fakePosBills)
         .values({ locationId, externalTableId: label })
@@ -117,7 +116,7 @@ describe('Seguridad (E2E)', () => {
     await app.listen(apiPort());
     db = app.get<Database>(DB);
     const [m] = await db
-      .insert(s.merchants)
+      .insert(ven.merchants)
       .values({
         legalName: 'Seguridad S.L.',
         taxId: 'B77777777',
@@ -127,7 +126,7 @@ describe('Seguridad (E2E)', () => {
       .returning();
     merchantId = m!.id;
     const [loc] = await db
-      .insert(s.merchantLocations)
+      .insert(ven.merchantLocations)
       .values({
         merchantId,
         name: 'Local seguridad',

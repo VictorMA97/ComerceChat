@@ -9,14 +9,17 @@ import { paymentFacts } from '@comercechat/analytics/schema';
 // identity es un servicio aparte (MS F5): sus usuarios de prueba, con su clave de datos personales.
 import { hashPassword, loadIdentityEnv, POC_TOTP_SECRET } from '@comercechat/identity';
 import * as idn from '@comercechat/identity/schema';
+// merchant-venues también (MS F5): comercios, locales, mesas y QR firmados con su secreto.
+import { generateShortCode, loadVenuesEnv, qrUrl, signQr } from '@comercechat/merchant-venues';
+import * as ven from '@comercechat/merchant-venues/schema';
 import * as pos from '@comercechat/fake-pos/schema';
 import { FAKE_POS_MENU } from '@comercechat/fake-pos';
-import { generateShortCode, qrUrl, signQr } from '../src/merchant-venues/qr/qr-signature.js';
 import { createDatabase } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 
 const env = loadEnv();
 const { PII_ENCRYPTION_KEY } = loadIdentityEnv();
+const { QR_HMAC_SECRET } = loadVenuesEnv();
 if (env.NODE_ENV === 'production') throw new Error('El seed no puede ejecutarse en producción');
 
 const PASSWORD = 'poc1234';
@@ -105,6 +108,7 @@ try {
   await db.transaction(async (tx) => {
     await tx.execute(sql`
       truncate table platform.outbox_events, platform.idempotency_keys, identity.outbox_events,
+        venues.outbox_events,
         audit.audit_logs,
         analytics.payment_facts,
         payments.psp_webhook_events, payments.transactions, payments.coupon_redemptions,
@@ -122,7 +126,7 @@ try {
 
     for (const m of MERCHANTS) {
       const [merchant] = await tx
-        .insert(s.merchants)
+        .insert(ven.merchants)
         .values({
           legalName: m.legalName,
           taxId: m.taxId,
@@ -151,12 +155,12 @@ try {
       );
 
       const [location] = await tx
-        .insert(s.merchantLocations)
+        .insert(ven.merchantLocations)
         .values({ merchantId: merchant!.id, ...m.location })
         .returning();
 
       const tableRows = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values(
           Array.from({ length: TABLES_PER_LOCATION }, (_, i) => ({
             locationId: location!.id,
@@ -175,10 +179,10 @@ try {
           ...q,
           type: 'STATIC_TABLE' as const,
           shortCode: generateShortCode(),
-          signature: signQr(env.QR_HMAC_SECRET, q),
+          signature: signQr(QR_HMAC_SECRET, q),
         };
       });
-      await tx.insert(s.qrCodes).values(qrs);
+      await tx.insert(ven.qrCodes).values(qrs);
 
       // Software de caja simulado: carta y cuentas abiertas (ARCHITECTURE §16.4).
       await tx.insert(pos.fakePosLocations).values({ locationId: location!.id, healthy: true });

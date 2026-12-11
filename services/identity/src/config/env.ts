@@ -11,8 +11,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio identity: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   IDENTITY_PORT: z.coerce.number().int().positive().default(4101),
-  /** merchant-venues (/v1/internal/venues/*): nombres de los comercios de los consentimientos. */
-  VENUES_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
   SMTP_URL: z.string().url().default('smtp://localhost:1025'),
   OTP_SENDER: z.enum(['console']).default('console'),
   AUTH_PROVIDER: z.enum(['local']).default('local'),

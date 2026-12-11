@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DB, type Database } from '../../db/client.js';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from '../../clients/venues.module.js';
 import { orders } from '../schema/orders.js';
 import { payments } from '../schema/payments.js';
 import { OutboxRelayService } from '@comercechat/service-kit';
@@ -21,7 +21,7 @@ export class PosSyncService implements OnModuleInit {
     @Inject(POS_CONNECTOR) private readonly pos: PosConnector,
     private readonly relay: OutboxRelayService,
     private readonly realtime: RealtimePublisher,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   onModuleInit(): void {

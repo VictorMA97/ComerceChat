@@ -3,7 +3,7 @@ import { type MerchantPrincipal } from '@comercechat/auth-client';
 import type { LocationView } from '@comercechat/shared-types';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { AuditEmitter, AppError } from '@comercechat/service-kit';
-import { DB, type Database, type Tx } from '../../db/client.js';
+import { DB, type Database, type Tx } from '../db/client.js';
 import { merchantLocations, tables } from '../schema/merchants.js';
 import { qrCodes } from '../schema/qr.js';
 import { POS_CONNECTOR, type PosConnector } from '@comercechat/pos-connectors';

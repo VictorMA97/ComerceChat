@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { httpMerchantSessionVerifier } from '@comercechat/auth-client';
 import { HealthController, RealtimePublisherModule, RedisModule } from '@comercechat/service-kit';
-import { apiClientProvider, PaymentsClient, VenuesClient } from './api-clients.js';
+import { apiClientProviders, PaymentsClient, VenuesClient } from './api-clients.js';
 import { ENV, loadEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { FakePosController } from './fake-pos.controller.js';
@@ -21,7 +21,7 @@ class ConfigModule {}
   controllers: [FakePosController, FakePosInternalController, HealthController],
   providers: [
     FakePosService,
-    apiClientProvider,
+    ...apiClientProviders,
     VenuesClient,
     PaymentsClient,
     // El panel llama con la sesión del comercio: se valida en identity por HTTP.

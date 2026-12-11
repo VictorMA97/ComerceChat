@@ -8,7 +8,7 @@ import type {
   TipConfig,
 } from '@comercechat/contracts';
 import { asc, eq, inArray } from 'drizzle-orm';
-import { DB, type Database } from '../../db/client.js';
+import { DB, type Database } from '../db/client.js';
 import { QrService } from '../qr/qr.service.js';
 import { merchantLocations, merchants, tables } from '../schema/merchants.js';
 
@@ -16,9 +16,9 @@ import { merchantLocations, merchants, tables } from '../schema/merchants.js';
 export type { LocationInfo, MerchantInfo, TableInfo, TablePlace, TipConfig };
 
 /**
- * API pública de merchant-venues para el resto de contextos (ADR-029): comercios, locales, mesas y
- * resolución de QR estáticos. Devuelve datos planos, nunca filas ni tablas. Con servicios separados
- * será `GET /internal/...` de merchant-venues (MIGRACION §3.3).
+ * Directorio de merchant-venues (ADR-029): comercios, locales, mesas y resolución de QR estáticos.
+ * Devuelve datos planos, nunca filas ni tablas. El resto de servicios lo consulta por HTTP en
+ * `/v1/internal/venues/*` (MIGRACION §3.3).
  */
 @Injectable()
 export class VenuesDirectory {

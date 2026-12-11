@@ -11,12 +11,12 @@ import { AppModule } from '../src/app.module.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as ven from '@comercechat/merchant-venues/schema';
 import * as idn from '@comercechat/identity/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 import { fakePspSessions } from '@comercechat/fake-psp';
 import { hashPassword } from '@comercechat/identity';
-import { analytics, apiPort, fakePsp, routed, startServices } from './simulators.js';
-import { QrService } from '../src/merchant-venues/qr/qr.service.js';
+import { analytics, apiPort, fakePsp, issueTableQr, routed, startServices } from './simulators.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
 
 const suffix = Date.now().toString(36);
@@ -49,13 +49,12 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
   let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
 
   async function tableWithBill(label: string, items: [string, number, number][]) {
-    const qrService = app.get(QrService);
     return db.transaction(async (tx) => {
       const [t] = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values({ locationId, label, externalTableId: label })
         .returning();
-      const code = (await qrService.issueTableQr(tx, { locationId, tableId: t!.id })).shortCode;
+      const code = (await issueTableQr(simulators!, tx, { locationId, tableId: t!.id })).shortCode;
       const [bill] = await tx
         .insert(pos.fakePosBills)
         .values({ locationId, externalTableId: label })
@@ -100,7 +99,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     db = app.get<Database>(DB);
 
     const [m] = await db
-      .insert(s.merchants)
+      .insert(ven.merchants)
       .values({
         legalName: 'Puntos S.L.',
         taxId: 'B66666666',
@@ -109,7 +108,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
       })
       .returning();
     const [loc] = await db
-      .insert(s.merchantLocations)
+      .insert(ven.merchantLocations)
       .values({
         merchantId: m!.id,
         name: 'Local puntos',

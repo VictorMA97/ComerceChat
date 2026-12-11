@@ -7,15 +7,14 @@ import { GetQueueUrlCommand, ReceiveMessageCommand, SQSClient } from '@aws-sdk/c
 import { type INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { QueueName, SqsTransport } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { apiPort, fakePsp, startServices } from './simulators.js';
-import { QrService } from '../src/merchant-venues/qr/qr.service.js';
+import * as ven from '@comercechat/merchant-venues/schema';
+import { apiPort, fakePsp, issueTableQr, routed, startServices } from './simulators.js';
 
 // Cada fichero de test corre en su propio proceso: el entorno se lee al crear la app.
 process.env.QUEUE_DRIVER = 'sqs';
@@ -124,8 +123,8 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
   let app: INestApplication;
   let db: Database;
   let code: string;
-  const http = () => request(app.getHttpServer());
-  let simulators: { close: () => Promise<void> } | undefined;
+  const http = routed(() => app);
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
 
   beforeAll(async () => {
     simulators = await startServices();
@@ -138,7 +137,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
     db = app.get<Database>(DB);
 
     const [m] = await db
-      .insert(s.merchants)
+      .insert(ven.merchants)
       .values({
         legalName: 'SQS S.L.',
         taxId: 'B55555555',
@@ -147,7 +146,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
       })
       .returning();
     const [loc] = await db
-      .insert(s.merchantLocations)
+      .insert(ven.merchantLocations)
       .values({
         merchantId: m!.id,
         name: 'Local SQS',
@@ -159,7 +158,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
     await db.insert(pos.fakePosLocations).values({ locationId: loc!.id, healthy: true });
     code = await db.transaction(async (tx) => {
       const [t] = await tx
-        .insert(s.tables)
+        .insert(ven.tables)
         .values({ locationId: loc!.id, label: 'Q1', externalTableId: 'Q1' })
         .returning();
       const [bill] = await tx
@@ -169,7 +168,7 @@ describe('Cobro completo con QUEUE_DRIVER=sqs', () => {
       await tx
         .insert(pos.fakePosBillItems)
         .values({ billId: bill!.id, name: 'Caña', qty: 2, unitPriceCents: 250 });
-      return (await app.get(QrService).issueTableQr(tx, { locationId: loc!.id, tableId: t!.id }))
+      return (await issueTableQr(simulators!, tx, { locationId: loc!.id, tableId: t!.id }))
         .shortCode;
     });
   });

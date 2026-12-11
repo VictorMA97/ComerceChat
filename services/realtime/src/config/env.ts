@@ -11,8 +11,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio realtime: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   REALTIME_PORT: z.coerce.number().int().positive().default(4105),
-  /** Rutas /v1/internal/* de merchant-venues (QR y locales). Hoy, apps/api. */
-  API_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
 });
 
 export type Env = z.infer<typeof envSchema>;

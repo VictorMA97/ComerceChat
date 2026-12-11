@@ -6,6 +6,7 @@ import {
   OTP_SENDER,
   type OtpSender,
 } from '@comercechat/identity';
+import { createVenuesApp, QrService } from '@comercechat/merchant-venues';
 import { createAnalyticsApp } from '@comercechat/analytics';
 import { createAuditApp } from '@comercechat/audit';
 import { createRealtimeApp } from '@comercechat/realtime';
@@ -31,21 +32,26 @@ export const analytics = () => request(process.env.TEST_ANALYTICS_URL!);
 /** Peticiones directas a identity (sesiones del panel y del comensal). */
 export const identity = () => request(process.env.TEST_IDENTITY_URL!);
 
-/** Rutas de identity, como las enruta el gateway (deploy/gateway/default.conf.template). */
+/** Peticiones directas a merchant-venues (comercios, locales, mesas y QR estáticos). */
+export const venues = () => request(process.env.TEST_VENUES_URL!);
+
+/** Rutas de identity y merchant-venues, como las enruta el gateway (deploy/gateway/default.conf.template). */
 const IDENTITY_ROUTES =
   /^\/v1\/(auth\/(otp\/start|otp\/verify|logout)|merchant\/auth\/(login|mfa\/\w+|logout)|me|me\/consents)$/;
+const VENUES_ROUTES =
+  /^\/v1\/(merchant\/auth\/register|merchant\/me|merchant\/psp\/onboarding\/simulate|merchant\/locations(\/.*)?|merchant\/tables\/[^/]+\/qr\/regenerate|qr\/(?!dynamic$)[^/]+)$/;
 
 /**
- * Peticiones como las haría el gateway: cada ruta va al servicio que la atiende (identity o la API
- * de este fichero). Sustituye a `request(app.getHttpServer())` en los tests que pasan por varias.
+ * Peticiones como las haría el gateway: cada ruta va al servicio que la atiende (identity,
+ * merchant-venues o la API de este fichero). Sustituye a `request(app.getHttpServer())`.
  */
 export function routed(app: () => INestApplication) {
-  const to = (path: string) =>
-    request(
-      IDENTITY_ROUTES.test(path.split('?')[0]!)
-        ? process.env.TEST_IDENTITY_URL!
-        : app().getHttpServer(),
-    );
+  const to = (path: string) => {
+    const p = path.split('?')[0]!;
+    if (IDENTITY_ROUTES.test(p)) return request(process.env.TEST_IDENTITY_URL!);
+    if (VENUES_ROUTES.test(p)) return request(process.env.TEST_VENUES_URL!);
+    return request(app().getHttpServer());
+  };
   return () => ({
     get: (path: string) => to(path).get(path),
     post: (path: string) => to(path).post(path),
@@ -77,16 +83,19 @@ async function createIdentity(otpSender?: OtpSender): Promise<INestApplication> 
 
 /**
  * Levanta en este proceso los servicios que ya no son parte de la API (MS F3: simuladores; MS F4:
- * audit, analytics y realtime; MS F5: identity), en los puertos que reservó setup-ports.ts. Llamar
+ * audit, analytics y realtime; MS F5: identity y merchant-venues), en los puertos que reservó setup-ports.ts. Llamar
  * en el beforeAll, antes de crear la app de la API. `otpSender`: recibe los códigos del comensal.
  */
 export async function startServices(opts: { otpSender?: OtpSender } = {}): Promise<{
   identity: INestApplication;
+  venues: INestApplication;
   close: () => Promise<void>;
 }> {
   const identityApp = await createIdentity(opts.otpSender);
   await identityApp.listen(new URL(process.env.TEST_IDENTITY_URL!).port);
-  const apps: INestApplication[] = [identityApp];
+  const venuesApp = await createVenuesApp({ logger: false });
+  await venuesApp.listen(new URL(process.env.TEST_VENUES_URL!).port);
+  const apps: INestApplication[] = [identityApp, venuesApp];
   for (const [urlVar, create] of FACTORIES) {
     const app = await create({ logger: false });
     await app.listen(new URL(process.env[urlVar]!).port);
@@ -94,6 +103,21 @@ export async function startServices(opts: { otpSender?: OtpSender } = {}): Promi
   }
   return {
     identity: identityApp,
+    venues: venuesApp,
     close: async () => void (await Promise.all(apps.map((a) => a.close()))),
   };
+}
+
+/**
+ * Emite el QR estático de una mesa con el QrService de merchant-venues, dentro de la transacción del
+ * test: es la misma base de datos, aunque el tipo de la transacción sea el del esquema de la API.
+ */
+export function issueTableQr(
+  services: { venues: INestApplication },
+  tx: object,
+  input: { locationId: string; tableId: string },
+) {
+  return services.venues
+    .get(QrService)
+    .issueTableQr(tx as Parameters<QrService['issueTableQr']>[0], input);
 }
