@@ -9,3 +9,7 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: false
   protobufjs: false
+overrides:
+  # Tipos de Node 22, la versión en la que corre el proyecto (.nvmrc). Los paquetes @types/* que piden
+  # "@types/node": "*" cogerían si no la última mayor.
+  '@types/node': ^22.20.5
