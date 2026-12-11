@@ -3,7 +3,7 @@
 import 'reflect-metadata';
 import { auditLogs } from '@comercechat/audit/schema';
 import * as pos from '@comercechat/fake-pos/schema';
-import { configureTablePaymentsApp } from '../src/configure-app.js';
+import { configureTablePaymentsApp } from '../src/server.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';

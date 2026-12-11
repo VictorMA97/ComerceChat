@@ -1,4 +1,4 @@
-import { CONSUMERS, type Consumer, domainEventsQueue } from '@comercechat/contracts';
+import { type Consumer, domainEventsQueue } from '@comercechat/contracts';
 import type { TraceCarrier } from './trace-context.js';
 
 export const QueueName = {
@@ -13,7 +13,6 @@ export const QueueName = {
 } as const;
 /** Eventos de dominio publicados desde el outbox: una cola por contexto consumidor (ADR-029). */
 export type DomainEventsQueue = ReturnType<typeof domainEventsQueue>;
-export const DOMAIN_EVENT_QUEUES: readonly DomainEventsQueue[] = CONSUMERS.map(domainEventsQueue);
 export type { Consumer };
 
 export type QueueName = (typeof QueueName)[keyof typeof QueueName] | DomainEventsQueue;

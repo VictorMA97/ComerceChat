@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { DynamicQrView } from '@comercechat/shared-types';
-import type { CouponIssuedV1 } from '@comercechat/contracts';
+import type { ClaimedPayment, CouponIssuedV1 } from '@comercechat/contracts';
 import { and, eq } from 'drizzle-orm';
 import { AppError, OutboxService } from '@comercechat/service-kit';
 import { ENV, type Env } from '../config/env.js';
@@ -12,22 +12,6 @@ import { payments } from '../schema/payments.js';
 
 /** Plazo para reclamar los puntos de un pago hecho sin cuenta (FR-USR-02). */
 export const CLAIM_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-/** Pago capturado, con lo que necesitan otros contextos (puntos, analítica). */
-export interface CapturedPayment {
-  id: string;
-  merchantId: string;
-  locationId: string;
-  tableId: string | null;
-  userId: string | null;
-  /** Lo que cubre el pago, incluida la parte pagada con cupón. */
-  amountCents: number;
-  discountCents: number;
-  tipCents: number;
-  platformFeeCents: number;
-  currency: string;
-  capturedAt: Date;
-}
 
 /**
  * Lo que table-payments ofrece al resto de servicios, por `/v1/internal/*` (MIGRACION §3.3).
@@ -61,7 +45,7 @@ export class PaymentsDirectory {
     paymentId: string,
     userId: string,
     statusToken: string,
-  ): Promise<CapturedPayment> {
+  ): Promise<ClaimedPayment> {
     if (!isValidPaymentStatusToken(this.env.PAYMENT_STATUS_SECRET, paymentId, statusToken)) {
       throw new AppError('PAYMENT_NOT_FOUND', HttpStatus.NOT_FOUND, 'Pago no encontrado');
     }
@@ -100,7 +84,7 @@ export class PaymentsDirectory {
           payload: { paymentId: p.id, merchantId: p.merchantId, userId },
         });
       }
-      return toCaptured({ ...p, userId });
+      return toClaimed(p, userId, p.capturedAt);
     });
   }
 
@@ -110,18 +94,22 @@ export class PaymentsDirectory {
   }
 }
 
-function toCaptured(p: typeof payments.$inferSelect): CapturedPayment {
+function toClaimed(
+  p: typeof payments.$inferSelect,
+  userId: string,
+  capturedAt: Date,
+): ClaimedPayment {
   return {
     id: p.id,
     merchantId: p.merchantId,
     locationId: p.locationId,
     tableId: p.tableId,
-    userId: p.userId,
+    userId,
     amountCents: p.amountCents,
     discountCents: p.discountCents,
     tipCents: p.tipCents,
     platformFeeCents: p.platformFeeCents,
     currency: p.currency,
-    capturedAt: p.capturedAt!,
+    capturedAt: capturedAt.toISOString(),
   };
 }

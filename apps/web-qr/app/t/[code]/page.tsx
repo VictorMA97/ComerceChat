@@ -5,7 +5,7 @@ import { AccountLink } from '@/components/account-link';
 import { MerchantHeader } from '@/components/merchant-header';
 import { apiAsUser, userToken } from '@/lib/user';
 import { api, ApiError } from '@/lib/api';
-import { LiveRefresh } from '@/lib/live-refresh';
+import { LiveRefresh } from '@comercechat/ui/live-refresh';
 import { formatCents } from '@/lib/money';
 import { PayForm } from './pay-form';
 

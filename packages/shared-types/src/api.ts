@@ -288,13 +288,6 @@ export interface ConsentsInput {
   shareWithMerchantId?: string;
 }
 
-export interface OtpVerifyRequest {
-  phone: string;
-  code: string;
-  name?: string;
-  consents?: ConsentsInput;
-}
-
 export interface MeView {
   id: string;
   phoneMasked: string;
@@ -338,11 +331,6 @@ export interface CouponView {
   validTo: string;
   status: 'ACTIVE' | 'RESERVED' | 'REDEEMED' | 'EXPIRED' | 'REVOKED';
   merchant: { id: string; brandName: string };
-}
-
-export interface ClaimPointsRequest {
-  paymentId: string;
-  statusToken: string;
 }
 
 export interface ClaimPointsResponse {

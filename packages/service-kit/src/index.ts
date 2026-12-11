@@ -11,6 +11,7 @@ export * from './common/pii.js';
 export * from './common/safe-error.js';
 export * from './config/base-env.js';
 export * from './db/index.js';
+export * from './db/database.module.js';
 export * from './http/bootstrap.js';
 export * from './http/client-ip.js';
 export * from './http/health.controller.js';

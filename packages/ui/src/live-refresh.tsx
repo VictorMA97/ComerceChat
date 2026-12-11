@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 const READY_TIMEOUT_MS = 4_000;
 
 /**
- * Tiempo real (ARCHITECTURE §12): escucha los avisos SSE y vuelve a pedir la página al servidor.
+ * Tiempo real (ARCHITECTURE §12), común a la web QR y al panel: escucha los avisos SSE y vuelve a pedir la página al servidor.
  * Si el SSE no funciona (p. ej. tras el túnel rápido de Cloudflare, que no lo admite), refresca cada
  * `pollMs` en su lugar.
  */

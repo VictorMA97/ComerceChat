@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
 import { IdempotencyModule } from '@comercechat/service-kit';
-import { paymentsIdempotencyKeys } from '../schema/platform.js';
+import { paymentsIdempotencyKeys } from '../schema/outbox.js';
 import { CouponsModule } from '../coupons/coupons.module.js';
 import { DynamicQrModule } from '../dynamic-qr/dynamic-qr.module.js';
 import { TablesModule } from '../tables/tables.module.js';

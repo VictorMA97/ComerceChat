@@ -1,5 +1,5 @@
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import type pg from 'pg';
+import pg from 'pg';
 
 /**
  * Aplica las migraciones de un servicio con su propio rol (MIGRACION §3.4). Hace lo mismo que el
@@ -42,5 +42,24 @@ export async function migrateSchema(
     return pending.length;
   } finally {
     client.release();
+  }
+}
+
+/**
+ * Script `db:migrate` de un servicio: abre un pool con su rol, aplica sus migraciones
+ * (`migrateSchema`), dice cuántas eran nuevas y cierra el pool.
+ */
+export async function runServiceMigrations(opts: {
+  service: string;
+  url: string;
+  schema: string;
+  migrationsFolder: string;
+}): Promise<void> {
+  const pool = new pg.Pool({ connectionString: opts.url });
+  try {
+    const applied = await migrateSchema(pool, opts);
+    console.log(`Migraciones del servicio ${opts.service} aplicadas (${applied} nuevas).`);
+  } finally {
+    await pool.end();
   }
 }

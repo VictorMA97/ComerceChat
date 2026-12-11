@@ -8,8 +8,6 @@ export class ApiError extends Error {
   }
 }
 
-export const isApiError = (err: unknown): err is ApiError => err instanceof ApiError;
-
 /** Tiempo máximo por defecto: un render de servidor no debe quedarse colgado esperando a la API. */
 export const DEFAULT_TIMEOUT_MS = 10_000;
 

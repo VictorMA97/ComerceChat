@@ -291,7 +291,7 @@
     - Las apps Next lo cargan con `process.loadEnvFile` desde `next.config.ts`. `@next/env` no sirve: Next ya lo ha ejecutado para la carpeta de la app y no recarga otro directorio.
 - **Consecuencias:**
   - Subir TypeScript a 7 queda pendiente de que el CLI de Nest lo soporte.
-  - `packages/api-client`, `packages/ui` y `packages/config` se crean cuando haga falta. De momento solo existe `packages/shared-types`, con los contratos escritos a mano.
+  - `packages/api-client`, `packages/ui` y `packages/config` se crean cuando haga falta. De momento solo existe `packages/shared-types`, con los contratos escritos a mano. (Después se crearon `packages/api-client` y, en la limpieza de estructura tras MS, `packages/ui`; `packages/config` sigue sin hacer falta.)
 
 <a id="adr-021"></a>
 ## ADR-021: flujo de pago de la PoC (P2)

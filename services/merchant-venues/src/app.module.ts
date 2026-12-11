@@ -7,11 +7,12 @@ import {
   QueueModule,
   RedisModule,
   ThrottlingModule,
+  DatabaseModule,
 } from '@comercechat/service-kit';
 import { IdentityClient, identityClientProvider } from './clients/identity-client.js';
 import { posConnectorProvider } from './clients/pos.provider.js';
-import { ENV, loadEnv } from './config/env.js';
-import { DbModule } from './db/db.module.js';
+import { ENV, loadEnv, type Env } from './config/env.js';
+import * as schema from './schema/index.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { VenuesPublicModule } from './public/venues-public.module.js';
 import { QrModule } from './qr/qr.module.js';
@@ -40,7 +41,11 @@ class ConfigModule {}
 @Module({
   imports: [
     ConfigModule,
-    DbModule,
+    DatabaseModule.forRoot({
+      url: (env: Env) => env.MERCHANT_VENUES_DATABASE_URL,
+      schema,
+      maxConnections: 10,
+    }),
     RedisModule,
     ThrottlingModule,
     QueueModule,

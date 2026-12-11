@@ -58,8 +58,7 @@ export class PaymentsInternalController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ClaimDto,
   ): Promise<ClaimedPayment> {
-    const p = await this.payments.claimForUser(id, dto.userId, dto.statusToken);
-    return { ...p, userId: dto.userId, capturedAt: p.capturedAt.toISOString() };
+    return this.payments.claimForUser(id, dto.userId, dto.statusToken);
   }
 
   /** Entrega directa del cupón que loyalty acaba de emitir (idempotente por id). */

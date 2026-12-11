@@ -84,23 +84,23 @@
 ```
 comercechat/
 ├─ apps/
-│  ├─ api/                 # NestJS (modo HTTP + modo worker vía variable de entorno)
 │  ├─ web-qr/              # Next.js · pay.<dominio>
 │  ├─ merchant-panel/      # Next.js · panel.<dominio> (+ /admin)
 │  └─ mobile/              # Expo React Native
 ├─ packages/
 │  ├─ shared-types/        # DTOs, enums, esquemas zod compartidos
 │  ├─ api-client/          # cliente HTTP de las apps Next (errores RFC 9457, timeout); cliente generado desde OpenAPI pendiente (ADR-020)
-│  ├─ service-kit/         # núcleo común de los servicios: errores, colas, outbox, auditoría, telemetría… (MS F2)
+│  ├─ service-kit/         # núcleo común de los servicios: errores, colas, outbox, auditoría, conexión a Postgres, telemetría… (MS F2)
 │  ├─ auth-client/         # guards de sesión del panel y del comensal (MS F2)
 │  ├─ contracts/           # eventos de dominio versionados entre servicios (MS F2)
 │  ├─ pos-connectors/      # interfaz PosConnector (MS F2)
-│  ├─ ui/                  # componentes compartidos web (pendiente)
+│  ├─ ui/                  # componentes compartidos de las apps Next (hoy, LiveRefresh)
 │  └─ config/              # eslint, tsconfig, prettier (de momento en la raíz)
 ├─ services/               # microservicios (hito MS, ADR-029): identity · merchant-venues · table-payments ·
 │                          #   loyalty · realtime · audit · analytics · fake-psp · fake-pos
+├─ tools/db/               # roles de Postgres, seed y db:reset (solo desarrollo)
 ├─ deploy/                 # gateway/ (nginx); docker/ · k8s/ · k3d/ en la fase final (ADR-030)
-├─ e2e/                    # Playwright: recorrido completo en navegador (pnpm e2e)
+├─ e2e/                    # Playwright: recorrido en navegador (tests/) y pruebas de sistema contra el gateway (system/)
 ├─ scripts/                # poc:up, poc:keys, poc:tunnel, poc:stop
 └─ docs/                   # SPEC · ARCHITECTURE · DECISIONS · ROADMAP · DEMO
 ```

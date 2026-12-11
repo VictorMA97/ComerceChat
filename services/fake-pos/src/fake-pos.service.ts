@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { AppError } from '@comercechat/service-kit';
 import { and, eq, sql } from 'drizzle-orm';
-import { DB, type Database } from './db/db.module.js';
+import { DB, type Database } from './db/client.js';
 import {
   fakePosBillItems,
   fakePosBills,

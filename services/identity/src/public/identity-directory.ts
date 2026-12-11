@@ -19,8 +19,8 @@ const emailTaken = () =>
   new AppError('EMAIL_TAKEN', HttpStatus.CONFLICT, 'Ya hay una cuenta con ese email');
 
 /**
- * API pública de identity para el resto de contextos (ADR-029): usuarios del comercio. Con
- * servicios separados será `/internal/...` de identity (MIGRACION §3.3).
+ * Lo que identity ofrece al resto de servicios sobre los usuarios del comercio, por
+ * `/v1/internal/merchant-users/*` (ADR-029, MIGRACION §3.3).
  */
 @Injectable()
 export class IdentityDirectory {

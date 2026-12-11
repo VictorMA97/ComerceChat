@@ -101,6 +101,7 @@ apps/merchant-panel  Next.js 16 · panel del comercio
 packages/shared-types  enums y contratos de la API compartidos
 packages/service-kit   núcleo común de los servicios (colas, outbox, auditoría, telemetría…)
 packages/auth-client   guards de sesión · packages/contracts eventos · packages/pos-connectors caja
+packages/ui            componentes compartidos de las apps Next (LiveRefresh)
 deploy/gateway         gateway nginx de la API (:4000)
 services/identity      sesiones del panel y del comensal (:4101)
 services/merchant-venues  comercios, locales, mesas y QR (:4102)

@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
-  transpilePackages: ['@comercechat/shared-types', '@comercechat/api-client'],
+  transpilePackages: ['@comercechat/shared-types', '@comercechat/api-client', '@comercechat/ui'],
   turbopack: { root: repoRoot },
 };
 
