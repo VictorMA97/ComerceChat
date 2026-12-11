@@ -184,7 +184,7 @@ e2e/         Playwright: tests/ (navegador) + system/ (pruebas de sistema contra
 - La CI sigue con los `services:` de GitHub Actions (Postgres 16, Redis 7, ElasticMQ).
 - **Configuración de nginx:** una sola plantilla (`deploy/gateway/default.conf.template`) con los destinos como variables, para servir igual en local y en Kubernetes. En las rutas SSE (`qr/:code/events`, `merchant/events`): `proxy_buffering off` y un `proxy_read_timeout` largo. En los webhooks, el cuerpo pasa intacto, porque la firma se verifica sobre el cuerpo en bruto (ADR-015).
 <a id="fase-final"></a>
-**Fase final del proyecto** (después del hito MS, [ADR-030](DECISIONS.md#adr-030)):
+**Fase final del proyecto** (después del hito MS, [ADR-030](DECISIONS.md#adr-030); el plan detallado, con la CI de [ADR-031](DECISIONS.md#adr-031), está en [DESPLIEGUE.md](DESPLIEGUE.md)):
 - Una imagen por servicio, con un Dockerfile común multietapa (`turbo prune` + `pnpm deploy`).
 - **Clúster k3d** (`deploy/k3d/cluster.yaml`):
   - un servidor y un registro local de imágenes del propio k3d;
@@ -335,7 +335,9 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 ### Fase final (fuera del hito MS): dockerización y Kubernetes local con k3d (2–3 días)
 Antes era la F7 de este hito. Desde el 13-nov-2026 es la última fase del proyecto: el hito MS termina con F6.
 - Imágenes, clúster k3d, manifiestos Kustomize y overlay local ([§3.5](#fase-final)).
-- `pnpm k8s:up`, `pnpm k8s:seed` y `pnpm k8s:down`.
+- `pnpm k8s:up`, `pnpm k8s:seed`, `pnpm k8s:e2e` y `pnpm k8s:down`.
+- CI: imágenes en cada PR y e2e contra k3d en `master` ([ADR-031](DECISIONS.md#adr-031)).
+- Plan, sub-pasos D1–D6 y puntos a comprobar: [DESPLIEGUE.md](DESPLIEGUE.md).
 - Separar procesos ya es posible: todos los servicios arrancan con `startService` (service-kit), que con `PROCESS_ROLE=worker` no abre el puerto y vacía las trazas al apagar. Cada servicio puede desplegarse como `Deployment` HTTP y otro worker con la misma imagen `[HECHO]`.
 - **Hecho cuando:** `pnpm e2e` pasa contra el despliegue en k3d, y un comercio de pruebas se registra con doble factor y crea un local con mesas en k3d (la condición de «hecho» de M0, con k3d en lugar de staging en AWS).
 
@@ -374,12 +376,12 @@ Antes era la F7 de este hito. Desde el 13-nov-2026 es la última fase del proyec
 1. **Kubernetes local:** k3d.
 2. **Gateway:** nginx.
 3. **ADR-011:** el MVP se despliega en Kubernetes local (k3d) en lugar de ECS Fargate. ADR-011 se sustituye entera (ADR-030); la nube, la región y el CDN/WAF quedan en D-07.
-4. **(13-nov-2026) Sin Docker hasta el final:** se quitan docker compose y toda la dockerización. La infraestructura local la instala y arranca `pnpm poc:infra` (ElasticMQ con Java, versiones de la distribución: PostgreSQL ≥ 16 y Redis ≥ 7 en local; 16 y 7 en CI). La dockerización y k3d pasan a ser la última fase del proyecto, después del hito MS; ADR-030 sigue aceptada. La CI no cambia.
+4. **(13-nov-2026) Sin Docker hasta el final:** se quitan docker compose y toda la dockerización. La infraestructura local la instala y arranca `pnpm poc:infra` (ElasticMQ con Java, versiones de la distribución: PostgreSQL ≥ 16 y Redis ≥ 7 en local; 16 y 7 en CI). La dockerización y k3d pasan a ser la última fase del proyecto, después del hito MS; ADR-030 sigue aceptada. La CI no cambia. *(11-dic-2026: en la fase final, la CI añade imágenes y e2e contra k3d, [ADR-031](DECISIONS.md#adr-031).)*
 
 <a id="recomendaciones-devops"></a>
 ## 9. Recomendaciones para los experimentos DevOps (fuera de este plan)
 
-- **CI/CD:** construir solo los servicios afectados (`turbo --filter=...[origin/master]`); publicar imágenes en un registro; escaneo de imágenes (Trivy) y SBOM.
+- **CI/CD:** construir solo los servicios afectados (`turbo --filter=...[origin/master]`); publicar imágenes en un registro; escaneo de imágenes (Trivy) y SBOM. (Construir las imágenes en cada PR y el e2e contra k3d sí entran en la fase final: [ADR-031](DECISIONS.md#adr-031).)
 - **Empaquetado y entrega:** overlays de Kustomize por entorno; GitOps con Argo CD o Flux; despliegues *canary* o *blue/green* con Argo Rollouts.
 - **Desarrollo en el clúster:** Tilt o Skaffold.
 - **Seguridad:** mTLS entre servicios con una malla (Linkerd o Istio) en lugar del secreto compartido; `NetworkPolicy` para que solo el gateway llegue a las rutas públicas; External Secrets o Sealed Secrets.

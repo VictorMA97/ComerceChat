@@ -105,7 +105,7 @@ Cada hito termina con una demostración en staging y una lista de requisitos de 
   - F4 `realtime`, `audit` y `analytics`;
   - F5 `identity` y `merchant-venues`;
   - F6 `loyalty` y `table-payments`.
-- La dockerización y Kubernetes local con k3d (antes F7) quedan para la [fase final](MIGRACION.md#fase-final) del proyecto (13-nov-2026).
+- La dockerización y Kubernetes local con k3d (antes F7) quedan para la [fase final](MIGRACION.md#fase-final) del proyecto (13-nov-2026). Plan, CI ([ADR-031](DECISIONS.md#adr-031)) y sub-pasos D1–D6 en [DESPLIEGUE.md](DESPLIEGUE.md).
 - **Al terminar cada fase:** `pnpm lint`, `typecheck`, `test:unit`, `test:integration` y `pnpm e2e` en verde, y los criterios 2–4 de [SPEC §3.3](SPEC.md#poc) (pagadores simultáneos, webhook ×10, 100 canjes paralelos).
 - **Hecho cuando:** `apps/api` ya no existe, `pnpm e2e` pasa contra el gateway con todos los servicios arrancados en local y se cumple la condición de «hecho» de M0 en local. En k3d se comprueba en la fase final.
 - **Progreso:**
