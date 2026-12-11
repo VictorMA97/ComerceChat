@@ -1,10 +1,8 @@
--- Añadido a mano (ADR-019): PostGIS, para venues.merchant_locations.geo. Ya existe si la API migró
--- antes (su línea base la crea); aquí, para que el servicio no dependa de ello.
-CREATE EXTENSION IF NOT EXISTS postgis;--> statement-breakpoint
--- Corregido a mano (ADR-019): el migrador crea el esquema antes, para su tabla de control
--- (migrationsSchema: venues), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "venues";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "venues" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
+-- PostGIS (para venues.merchant_locations.geo, ADR-019) también lo instala roles.ts: crear una
+-- extensión exige ser superusuario.
 CREATE TYPE "venues"."merchant_status" AS ENUM('ONBOARDING', 'ACTIVE', 'SUSPENDED', 'REJECTED');--> statement-breakpoint
 CREATE TYPE "venues"."qr_code_status" AS ENUM('ACTIVE', 'REVOKED', 'CONSUMED', 'EXPIRED');--> statement-breakpoint
 CREATE TYPE "venues"."qr_code_type" AS ENUM('STATIC_TABLE', 'STATIC_COUNTER', 'DYNAMIC_AMOUNT');--> statement-breakpoint

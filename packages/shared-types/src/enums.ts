@@ -1,5 +1,5 @@
-// Enums de dominio compartidos entre API y frontends. Deben coincidir con los enums de Postgres
-// definidos en apps/api/src/db/schema (ARCHITECTURE §10).
+// Enums de dominio compartidos entre los servicios y los frontends. Deben coincidir con los enums de Postgres
+// definidos en el esquema de cada servicio, services/*/src/schema (ARCHITECTURE §10).
 
 export const MerchantStatus = {
   ONBOARDING: 'ONBOARDING',

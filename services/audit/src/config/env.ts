@@ -11,6 +11,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio audit: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   AUDIT_PORT: z.coerce.number().int().positive().default(4106),
+  /** Conexión con el rol del servicio (cc_audit), dueño solo de su esquema (MIGRACION §3.4). */
+  AUDIT_DATABASE_URL: z.string().url(),
 });
 
 export type Env = z.infer<typeof envSchema>;

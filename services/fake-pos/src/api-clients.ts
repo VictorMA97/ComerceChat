@@ -14,7 +14,11 @@ export const apiClientProviders = [
     provide: API_CLIENT,
     inject: [ENV],
     useFactory: (env: Env) =>
-      new InternalHttpClient('api', env.API_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET),
+      new InternalHttpClient(
+        'table-payments',
+        env.PAYMENTS_INTERNAL_URL,
+        env.INTERNAL_SERVICE_SECRET,
+      ),
   },
   {
     provide: VENUES_CLIENT,

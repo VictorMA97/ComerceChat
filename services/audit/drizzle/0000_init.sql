@@ -1,7 +1,6 @@
--- Corregido a mano (ADR-019): el migrador crea el esquema antes, para su tabla de control
--- (migrationsSchema: audit), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "audit";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "audit" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
 CREATE TABLE "audit"."audit_logs" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"actor_type" text NOT NULL,

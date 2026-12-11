@@ -1,5 +1,5 @@
 // Núcleo común de los servicios de ComerceChat (ADR-029, MIGRACION §3.2). Sin Nest, por separado:
-// `@comercechat/service-kit/config` (configuración base), `/db` (columnas y tablas de platform) y
+// `@comercechat/service-kit/config` (configuración base), `/db` (columnas y tablas de outbox e Idempotency-Key) y
 // `/telemetry` (se arranca antes de importar nada más, ADR-027).
 import 'reflect-metadata';
 

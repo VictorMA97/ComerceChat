@@ -10,12 +10,11 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 /** Configuración del software de caja simulado: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
+  // Los QR de cobro se piden a table-payments (`PAYMENTS_INTERNAL_URL`) y los locales y las mesas a
+  // merchant-venues (`VENUES_INTERNAL_URL`), ambas en la configuración base.
   FAKE_POS_PORT: z.coerce.number().int().positive().default(4109),
-  /**
-   * Rutas /v1/internal/payments/* de la API (table-payments): QR de cobro. Los locales y las mesas
-   * se piden a merchant-venues (`VENUES_INTERNAL_URL`).
-   */
-  API_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
+  /** Conexión con el rol del servicio (cc_fake_pos), dueño solo de su esquema (MIGRACION §3.4). */
+  FAKE_POS_DATABASE_URL: z.string().url(),
 });
 
 export type Env = z.infer<typeof envSchema>;

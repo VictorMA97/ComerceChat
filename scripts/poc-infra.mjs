@@ -73,7 +73,7 @@ const db = new URL(
 const redis = new URL(envVar('REDIS_URL') ?? 'redis://localhost:6379');
 const pgPort = Number(db.port || 5432);
 const redisPort = Number(redis.port || 6379);
-const apiPort = Number(envVar('API_PORT') ?? 4100);
+const paymentsPort = Number(envVar('TABLE_PAYMENTS_PORT') ?? 4103);
 
 // --- utilidades ------------------------------------------------------------------------------
 
@@ -427,14 +427,12 @@ async function startGateway() {
   if (!nginx) fail('Falta nginx (pnpm poc:infra install).');
   const dir = join(DATA, 'gateway');
   for (const sub of ['', 'temp']) mkdirSync(join(dir, sub), { recursive: true });
-  const api = `http://127.0.0.1:${apiPort}`;
   const vars = {
     GATEWAY_LISTEN: `127.0.0.1:${PORTS.gateway}`,
-    API_URL: api,
     IDENTITY_URL: 'http://127.0.0.1:4101',
     MERCHANT_VENUES_URL: 'http://127.0.0.1:4102',
-    TABLE_PAYMENTS_URL: api,
-    LOYALTY_URL: api,
+    TABLE_PAYMENTS_URL: `http://127.0.0.1:${paymentsPort}`,
+    LOYALTY_URL: 'http://127.0.0.1:4104',
     REALTIME_URL: 'http://127.0.0.1:4105',
     AUDIT_URL: 'http://127.0.0.1:4106',
     ANALYTICS_URL: 'http://127.0.0.1:4107',
@@ -484,7 +482,7 @@ http {
     await waitPort(PORTS.gateway, 'El gateway');
   }
   log(
-    `Gateway nginx             http://localhost:${PORTS.gateway} → API :${apiPort}, servicios :4101, :4102 y :4105-:4109`,
+    `Gateway nginx             http://localhost:${PORTS.gateway} → servicios :4101-:4109 (table-payments en :${paymentsPort})`,
   );
 }
 

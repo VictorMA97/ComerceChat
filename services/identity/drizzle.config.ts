@@ -5,7 +5,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/schema/index.ts',
   out: './drizzle',
-  dbCredentials: { url: loadEnv().DATABASE_URL },
+  dbCredentials: { url: loadEnv().IDENTITY_DATABASE_URL },
   schemaFilter: ['identity'],
   migrations: { schema: 'identity' },
   strict: true,

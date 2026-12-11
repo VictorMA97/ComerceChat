@@ -50,15 +50,21 @@ export class FakePosService implements PosConnector {
       const already = await tx.query.fakePosPayments.findFirst({
         where: eq(fakePosPayments.reference, payment.reference),
       });
-      const bill = already
-        ? await tx.query.fakePosBills.findFirst({ where: eq(fakePosBills.id, already.billId) })
-        : await tx.query.fakePosBills.findFirst({
-            where: and(
-              eq(fakePosBills.locationId, locationId),
-              eq(fakePosBills.externalTableId, externalTableId),
-              eq(fakePosBills.status, 'OPEN'),
-            ),
-          });
+      // La cuenta se bloquea hasta el commit: con varios pagos a la vez, cada uno suma lo pagado
+      // después del anterior y el último cierra la cuenta (sin bloqueo, ninguno veía a los demás).
+      const [bill] = await tx
+        .select()
+        .from(fakePosBills)
+        .where(
+          already
+            ? eq(fakePosBills.id, already.billId)
+            : and(
+                eq(fakePosBills.locationId, locationId),
+                eq(fakePosBills.externalTableId, externalTableId),
+                eq(fakePosBills.status, 'OPEN'),
+              ),
+        )
+        .for('update');
       if (!bill) throw new Error(`No hay cuenta abierta en la mesa ${externalTableId}`);
       if (!already) {
         await tx.insert(fakePosPayments).values({ billId: bill.id, ...payment });

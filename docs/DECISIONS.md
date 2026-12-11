@@ -264,8 +264,8 @@
   - Las partes críticas del dominio necesitan SQL explícito: `SELECT … FOR UPDATE` al dividir la cuenta, `UPDATE … WHERE status='ACTIVE' RETURNING` para canjear cupones, índices parciales únicos y PostGIS.
   - Ver [D-06](#d-06).
 - **Decisión:**
-  - Drizzle ORM (`drizzle-orm` + `node-postgres`). El esquema vive en `apps/api/src/db/schema`.
-  - Las migraciones SQL se generan con `drizzle-kit generate` en `apps/api/drizzle/` y **se revisan a mano antes de aplicarlas**.
+  - Drizzle ORM (`drizzle-orm` + `node-postgres`). El esquema vive en `apps/api/src/db/schema` (desde MS F6, en `services/<servicio>/src/schema` de cada servicio).
+  - Las migraciones SQL se generan con `drizzle-kit generate` en `apps/api/drizzle/` (desde MS F6, en `services/<servicio>/drizzle/`) y **se revisan a mano antes de aplicarlas**. Desde MS F6 las aplica `migrateSchema` (`service-kit`) con el rol de cada servicio, en lugar del migrador de drizzle, que ejecuta `CREATE SCHEMA` y exige un permiso que el rol no tiene.
 - **Alternativas descartadas:** Prisma. Es más cómodo para CRUD, pero los bloqueos, el `RETURNING` condicional y PostGIS obligan a usar `$queryRaw` justo en el código más delicado.
 - **Consecuencias:**
   - `drizzle-kit` (0.31) entrecomilla los tipos personalizados con paréntesis. La columna `geography(Point, 4326)` hay que corregirla a mano en el SQL generado.
@@ -526,7 +526,7 @@
   - La validación de sesiones se hace con una llamada a `identity`, lo que añade latencia de red (NFR-03).
   - **Cupones (concretado en F1):** loyalty los emite (`coupon_issuances`) en la misma transacción que su apunte de puntos y publica `CouponIssued.v1`; table-payments crea el cupón con ese id y guarda su estado (reserva y canje atómicos en la transacción del pago). Tras el commit, loyalty lo entrega también directamente, de forma idempotente, para que se vea al momento; el evento es la garantía.
   - **Registro de comercio (concretado en F1):** en dos pasos; merchant-venues crea el comercio en `ONBOARDING` e identity, su OWNER. Si falla el segundo, queda un comercio sin usuarios que no acepta pagos.
-  - **Roles de base de datos por servicio:** llegan al extraer cada servicio (F3–F6). En F1 los esquemas ya están separados y sin claves foráneas entre ellos, y el outbox y la idempotencia viven en un esquema común `platform`.
+  - **Roles de base de datos por servicio:** llegan al extraer cada servicio (F3–F6). En F1 los esquemas ya están separados y sin claves foráneas entre ellos, y el outbox y la idempotencia viven en un esquema común `platform`. *Hecho en F6 (11-dic-2026): un rol `cc_<esquema>` por servicio, dueño solo de su esquema; cada servicio tiene su outbox y su tabla de `Idempotency-Key`, y `platform` ya no existe ([MIGRACION §3.4](MIGRACION.md#34-datos)).*
   - Los simuladores se convierten en servicios HTTP, como lo serán los adaptadores reales. Esto resuelve la separación de las tablas `fake_*` (ARCHITECTURE §16.7).
 
 <a id="adr-030"></a>

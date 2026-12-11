@@ -29,7 +29,7 @@ pnpm poc:up
 |---|---|---|
 | Panel del comercio | http://localhost:3001 | `owner@casapepe.test` / `poc1234` + código de `pnpm poc:totp` (también `staff@casapepe.test`, sin doble factor, y `owner@tascadeana.test`). Comercios nuevos: `/registro` |
 | Web QR | http://localhost:3000/t/{código} | Escanea un QR del panel |
-| API + Swagger | http://localhost:4000/docs | A través del gateway nginx; la API escucha en el 4100. OpenAPI en `/docs/openapi.json`; cada servicio de `services/` tiene el suyo en su puerto (p. ej. http://localhost:4106/docs) |
+| API + Swagger | http://localhost:4000/docs | A través del gateway nginx (lo sirve table-payments, en el 4103). OpenAPI en `/docs/openapi.json`; cada servicio de `services/` tiene el suyo en su puerto (p. ej. http://localhost:4106/docs) |
 | Mailpit | http://localhost:8025 | OTP y emails (a partir de P4) |
 | ElasticMQ (SQS) | http://localhost:9325 | Colas SQS en local; se usan con `QUEUE_DRIVER=sqs` (ADR-026) |
 | Jaeger (opcional) | http://localhost:16686 | Trazas con `TELEMETRY=on` y `pnpm poc:infra start --observability` (ADR-027) |
@@ -74,29 +74,28 @@ Arranca un túnel HTTPS de Cloudflare (`cloudflared`, que se descarga en `.tools
 
 | Comando | Qué hace |
 |---|---|
-| `pnpm dev` | Arranca API (:4100) y servicios (:4101–:4109), detrás del gateway del :4000, web QR (:3000) y panel (:3001) en modo desarrollo. El gateway y el resto de la infraestructura los levanta `pnpm poc:infra start` |
+| `pnpm dev` | Arranca los servicios (:4101–:4109), detrás del gateway del :4000, web QR (:3000) y panel (:3001) en modo desarrollo. El gateway y el resto de la infraestructura los levanta `pnpm poc:infra start` |
 | `pnpm lint` · `pnpm typecheck` · `pnpm build` | Calidad y build de todo el monorepo (Turborepo) |
 | `pnpm test` | Todos los tests (Vitest): unitarios + integración. La integración necesita Postgres y Redis arrancados |
 | `pnpm test:unit` · `pnpm test:integration` | Solo unitarios (sin infraestructura, cacheados por Turbo) · solo integración de la API (con `pnpm poc:infra start`) |
 | `pnpm format` · `pnpm format:check` | Formatea con Prettier · comprueba el formato sin escribir |
 
-| `pnpm db:generate` | Genera una migración SQL a partir de cambios en `apps/api/src/db/schema` |
-| `pnpm db:migrate` | Aplica las migraciones |
+| `pnpm db:generate` | Genera una migración SQL a partir de cambios en `services/<servicio>/src/schema` |
+| `pnpm db:migrate` | Crea los roles de Postgres de cada servicio (con el administrador) y aplica las migraciones de cada servicio con su rol |
 | `pnpm db:seed` | **Borra** y recrea los datos de prueba |
-| `pnpm db:reset` | **Borra** la base de datos local entera, migra y carga el seed. Necesario una vez si tu base es anterior a la migración F1.6 (un esquema de Postgres por contexto) |
+| `pnpm db:reset` | **Borra** la base de datos local entera, migra y carga el seed. Necesario una vez si tu base es anterior a MS F6 (línea base nueva; `pnpm db:migrate` lo avisa) |
 | `pnpm poc:keys [--force]` | Genera `.env.local` desde `.env.example` |
 | `pnpm poc:tunnel [--stop]` | Túnel HTTPS para abrir la web QR desde el móvil |
-| `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4100–4102/4105–4109 |
+| `pnpm poc:stop` | Para lo que quede en marcha en los puertos 3000/3001/4101–4109 |
 | `pnpm poc:infra install` · `start [--observability]` · `stop` · `status` | Infraestructura local sin Docker: instala lo que falte, la arranca (Jaeger con el flag), la para o muestra su estado |
 | `pnpm poc:totp` | Código actual del doble factor de los OWNER de prueba (ADR-025) |
-| `pnpm e2e` | Recorrido completo en navegador (Playwright). **Recarga los datos de prueba.** La primera vez: `pnpm --filter @comercechat/e2e e2e:install` |
+| `pnpm e2e` | Recorrido completo en navegador (Playwright) y pruebas de sistema de los criterios de dinero contra el gateway. **Recarga los datos de prueba.** La primera vez: `pnpm --filter @comercechat/e2e e2e:install` |
 
-Git hooks (Husky, se instalan con `pnpm install`): el `pre-commit` pasa ESLint y Prettier sobre los ficheros preparados (lint-staged) y el `pre-push` ejecuta `lint`, `typecheck` y `test:unit`. Si el hook no encuentra `pnpm` (p. ej. al hacer commit desde un IDE), añade tu `PATH` en `~/.config/husky/init.sh`.
+Git hooks (Husky, se instalan con `pnpm install`): el `pre-commit` pasa ESLint y Prettier sobre los ficheros preparados (lint-staged) y el `pre-push` ejecuta `lint`, `lint:deps` (dependencias entre servicios), `typecheck` y `test:unit`. Si el hook no encuentra `pnpm` (p. ej. al hacer commit desde un IDE), añade tu `PATH` en `~/.config/husky/init.sh`.
 
 ## Estructura
 
 ```
-apps/api             NestJS 12 (ESM) · Drizzle · Postgres/PostGIS · Redis
 apps/web-qr          Next.js 16 · lo que ve el comensal al escanear
 apps/merchant-panel  Next.js 16 · panel del comercio
 packages/shared-types  enums y contratos de la API compartidos
@@ -105,11 +104,15 @@ packages/auth-client   guards de sesión · packages/contracts eventos · packag
 deploy/gateway         gateway nginx de la API (:4000)
 services/identity      sesiones del panel y del comensal (:4101)
 services/merchant-venues  comercios, locales, mesas y QR (:4102)
+services/table-payments   cuenta, pago, reparto, QR de cobro y cupones (:4103) · NestJS 12 (ESM) · Drizzle · Postgres/PostGIS · Redis
+services/loyalty       puntos, recompensas y promociones (:4104)
 services/realtime      avisos en tiempo real por SSE (:4105)
 services/audit         registro de actividad (:4106)
 services/analytics     analítica del panel (:4107)
 services/fake-psp      PSP simulado como servicio aparte (:4108)
 services/fake-pos      software de caja simulado como servicio aparte (:4109)
+tools/db               seed, db:reset y roles de Postgres (solo desarrollo)
+e2e                    Playwright: navegador (tests/) y pruebas de sistema (system/)
 ```
 
 Documentación de diseño en [`docs/`](docs): [SPEC](docs/SPEC.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [ROADMAP](docs/ROADMAP.md) · [DEMO](docs/DEMO.md) · [STRIDE](docs/STRIDE.md) · [MIGRACION](docs/MIGRACION.md).

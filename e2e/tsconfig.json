@@ -7,5 +7,5 @@
     "declaration": false,
     "types": ["node"]
   },
-  "include": ["tests", "*.ts"]
+  "include": ["tests", "system", "*.ts"]
 }

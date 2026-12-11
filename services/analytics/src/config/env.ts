@@ -11,6 +11,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio analytics: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   ANALYTICS_PORT: z.coerce.number().int().positive().default(4107),
+  /** Conexión con el rol del servicio (cc_analytics), dueño solo de su esquema (MIGRACION §3.4). */
+  ANALYTICS_DATABASE_URL: z.string().url(),
 });
 
 export type Env = z.infer<typeof envSchema>;

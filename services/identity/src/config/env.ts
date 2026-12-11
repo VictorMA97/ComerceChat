@@ -11,6 +11,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 /** Configuración del servicio identity: la común (service-kit) más la suya. */
 const envSchema = baseEnvSchema.extend({
   IDENTITY_PORT: z.coerce.number().int().positive().default(4101),
+  /** Conexión con el rol del servicio (cc_identity), dueño solo de su esquema (MIGRACION §3.4). */
+  IDENTITY_DATABASE_URL: z.string().url(),
   SMTP_URL: z.string().url().default('smtp://localhost:1025'),
   OTP_SENDER: z.enum(['console']).default('console'),
   AUTH_PROVIDER: z.enum(['local']).default('local'),

@@ -1,7 +1,6 @@
--- Corregido a mano (ADR-019): el migrador crea el esquema antes, para su tabla de control
--- (migrationsSchema: analytics), así que aquí puede existir ya.
-CREATE SCHEMA IF NOT EXISTS "analytics";
---> statement-breakpoint
+-- Corregido a mano (MIGRACION §3.4): el esquema "analytics" no se crea aquí. Lo crea `pnpm db:migrate`
+-- con el administrador (tools/db, roles.ts), con el rol del servicio como dueño; el rol no tiene
+-- permiso para crear esquemas.
 CREATE TABLE "analytics"."payment_facts" (
 	"payment_id" uuid PRIMARY KEY NOT NULL,
 	"merchant_id" uuid NOT NULL,
