@@ -1,6 +1,7 @@
 import { Controller, Get, HttpStatus, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { LocationInfo, TableInfo, TablePlace } from '@comercechat/contracts';
+import type { QrResolution } from '@comercechat/shared-types';
 import { AppError, InternalAuthGuard } from '@comercechat/service-kit';
 import { VenuesDirectory } from './venues-directory.js';
 
@@ -10,6 +11,12 @@ import { VenuesDirectory } from './venues-directory.js';
 @Controller('internal/venues')
 export class VenuesInternalController {
   constructor(private readonly venues: VenuesDirectory) {}
+
+  /** Resuelve un QR público con los mismos errores que `GET /v1/qr/:code` (realtime). */
+  @Get('qr/:code')
+  resolveQr(@Param('code') code: string): Promise<QrResolution> {
+    return this.venues.resolveQr(code);
+  }
 
   @Get('merchants/:merchantId/locations')
   locationsOf(@Param('merchantId', new ParseUUIDPipe()) id: string): Promise<LocationInfo[]> {

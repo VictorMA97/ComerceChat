@@ -435,7 +435,7 @@ async function startGateway() {
     MERCHANT_VENUES_URL: api,
     TABLE_PAYMENTS_URL: api,
     LOYALTY_URL: api,
-    REALTIME_URL: api,
+    REALTIME_URL: 'http://127.0.0.1:4105',
     AUDIT_URL: 'http://127.0.0.1:4106',
     ANALYTICS_URL: 'http://127.0.0.1:4107',
     FAKE_PSP_URL: 'http://127.0.0.1:4108',
@@ -484,7 +484,7 @@ http {
     await waitPort(PORTS.gateway, 'El gateway');
   }
   log(
-    `Gateway nginx             http://localhost:${PORTS.gateway} → API :${apiPort}, simuladores :4108/:4109`,
+    `Gateway nginx             http://localhost:${PORTS.gateway} → API :${apiPort}, servicios :4105-:4109`,
   );
 }
 

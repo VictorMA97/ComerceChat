@@ -47,6 +47,7 @@
     "@comercechat/audit": "workspace:*",
     "@comercechat/fake-pos": "workspace:*",
     "@comercechat/fake-psp": "workspace:*",
+    "@comercechat/realtime": "workspace:*",
     "@nestjs/cli": "^12.0.8",
     "@nestjs/testing": "^12.1.3",
     "@swc/core": "^1.16.18",

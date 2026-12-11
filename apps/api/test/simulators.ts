@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { createAnalyticsApp } from '@comercechat/analytics';
 import { createAuditApp } from '@comercechat/audit';
+import { createRealtimeApp } from '@comercechat/realtime';
 import { createFakePosApp } from '@comercechat/fake-pos';
 import { createFakePspApp } from '@comercechat/fake-psp';
 import request from 'supertest';
@@ -20,11 +21,15 @@ export const audit = () => request(process.env.TEST_AUDIT_URL!);
 /** Peticiones al servicio analytics (analítica del panel), como las enrutaría el gateway. */
 export const analytics = () => request(process.env.TEST_ANALYTICS_URL!);
 
+/** URL del servicio realtime (SSE) de este fichero de tests. */
+export const realtimeUrl = () => process.env.TEST_REALTIME_URL!;
+
 const FACTORIES: [string, (opts: { logger: false }) => Promise<INestApplication>][] = [
   ['FAKE_PSP_URL', createFakePspApp],
   ['FAKE_POS_URL', createFakePosApp],
   ['TEST_AUDIT_URL', createAuditApp],
   ['TEST_ANALYTICS_URL', createAnalyticsApp],
+  ['TEST_REALTIME_URL', createRealtimeApp],
 ];
 
 /**

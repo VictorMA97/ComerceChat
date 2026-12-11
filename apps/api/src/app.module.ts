@@ -14,7 +14,6 @@ import { MerchantsModule } from './merchant-venues/merchants/merchants.module.js
 import { PaymentsModule } from './table-payments/payments/payments.module.js';
 import { PosModule } from './pos/pos.module.js';
 import { QrModule } from './merchant-venues/qr/qr.module.js';
-import { RealtimeModule } from './realtime/realtime.module.js';
 import { TablesModule } from './table-payments/tables/tables.module.js';
 import { UsersModule } from './identity/users/users.module.js';
 import { LoyaltyModule } from './loyalty/loyalty.module.js';
@@ -31,7 +30,6 @@ import { VenuesModule } from './merchant-venues/venues/venues.module.js';
     ThrottlingModule,
     QueueModule,
     RealtimePublisherModule,
-    RealtimeModule,
     OutboxModule,
     AuthModule,
     VenuesPublicModule,

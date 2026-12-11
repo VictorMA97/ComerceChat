@@ -16,11 +16,43 @@ import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { apiPort, fakePos, fakePsp, startServices } from './simulators.js';
+import { apiPort, fakePos, fakePsp, realtimeUrl, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
-import { RealtimeService } from '../src/realtime/realtime.service.js';
 
 const suffix = Date.now().toString(36);
+
+/**
+ * Abre un flujo SSE del servicio realtime (como el BFF de la web QR) y acumula sus avisos, sin los
+ * latidos. Resuelve cuando llega `ready`: a partir de ahí no se pierde ningún aviso.
+ */
+async function openSse(url: string) {
+  const controller = new AbortController();
+  const res = await fetch(url, { signal: controller.signal });
+  const events: RealtimeEvent[] = [];
+  let ready!: () => void;
+  const isReady = new Promise<void>((r) => (ready = r));
+  void (async () => {
+    const decoder = new TextDecoder();
+    let buf = '';
+    try {
+      for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+        buf += decoder.decode(chunk, { stream: true });
+        for (let i = buf.indexOf('\n\n'); i >= 0; i = buf.indexOf('\n\n')) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          const type = /^event: (.*)$/m.exec(block)?.[1];
+          const data = /^data: ?(.*)$/m.exec(block)?.[1] ?? '';
+          if (type === 'ready') ready();
+          else if (type !== 'ping' && data) events.push(JSON.parse(data) as RealtimeEvent);
+        }
+      }
+    } catch {
+      // Se corta al cerrar.
+    }
+  })();
+  if (res.ok) await isReady;
+  return { res, events, close: () => controller.abort() };
+}
 
 const until = async <T>(
   fn: () => Promise<T>,
@@ -294,13 +326,9 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
 
   it('avisa en tiempo real a la mesa cuando cambia la cuenta (SSE)', async () => {
     const t = await tableWithBill('S5', [['Café', 2, 180]]);
-    const realtime = app.get(RealtimeService);
-    const received: RealtimeEvent[] = [];
-    const sub = realtime
-      .stream((e) => e.tableId === t.tableId)
-      .subscribe((m) => {
-        if (m.type !== 'ping') received.push(m.data as RealtimeEvent);
-      });
+    // Por el servicio realtime (MS F4), como lo abre el BFF de la web QR a través del gateway.
+    const sse = await openSse(`${realtimeUrl()}/v1/qr/${t.code}/events`);
+    expect(sse.res.headers.get('content-type')).toContain('text/event-stream');
     const session = await pay(
       { qrCode: t.code, split: { mode: 'FULL' }, tip: { kind: 'amount', cents: 0 } },
       `rt-${suffix}`,
@@ -308,26 +336,23 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     const t0 = Date.now();
     await complete(session.body.checkoutUrl);
     await until(
-      async () => received.map((e) => e.reason),
+      async () => sse.events.map((e) => e.reason),
       (r) => r.includes('bill.closed'),
       20_000,
     );
-    sub.unsubscribe();
-    expect(received.map((e) => e.reason)).toEqual(
+    sse.close();
+    // Solo llegan avisos de esta mesa o de todo su local.
+    expect(sse.events.every((e) => e.tableId === t.tableId || !e.tableId)).toBe(true);
+    expect(sse.events.map((e) => e.reason)).toEqual(
       expect.arrayContaining(['payment.started', 'payment.captured', 'bill.closed']),
     );
     // En modo caos el webhook puede tardar hasta 10 s: el criterio 5 (< 3 s) se mide sin caos en el navegador.
     expect(Date.now() - t0).toBeLessThan(15_000);
 
-    // El endpoint SSE responde con text/event-stream.
-    const res = await fetch(
-      `${(await app.getUrl()).replace('[::1]', 'localhost')}/v1/qr/${t.code}/events`,
-      {
-        signal: AbortSignal.timeout(1_000),
-      },
-    ).catch(() => null);
-    expect(res?.headers.get('content-type')).toContain('text/event-stream');
-    await res?.body?.cancel().catch(() => undefined);
+    // Un QR que no existe da el mismo error que en merchant-venues, en problem+json.
+    const invalid = await fetch(`${realtimeUrl()}/v1/qr/no-existe/events`);
+    expect(invalid.status).toBe(404);
+    expect(((await invalid.json()) as { code: string }).code).toBe('QR_INVALID');
   }, 30_000);
 
   it('vista de sala: estado de las mesas y propinas del día', async () => {

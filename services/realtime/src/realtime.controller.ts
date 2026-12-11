@@ -7,7 +7,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Observable } from 'rxjs';
 import { AppError } from '@comercechat/service-kit';
-import { VenuesDirectory } from '../merchant-venues/public/venues-directory.js';
+import { VenuesClient } from './venues-client.js';
 import { RealtimeService } from './realtime.service.js';
 
 /** Avisos de una mesa para la web QR (SSE). Al recibirlos, el cliente vuelve a pedir la cuenta. */
@@ -16,7 +16,7 @@ import { RealtimeService } from './realtime.service.js';
 export class TableEventsController {
   constructor(
     private readonly realtime: RealtimeService,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   @Sse(':code/events')
@@ -44,7 +44,7 @@ export class TableEventsController {
 export class MerchantEventsController {
   constructor(
     private readonly realtime: RealtimeService,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   @Sse('events')
