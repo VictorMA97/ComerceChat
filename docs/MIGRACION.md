@@ -1,6 +1,6 @@
 # MIGRACIÓN: del monolito modular a microservicios
 
-> **Estado:** v0.8 (11-dic-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F6 hechas** (F6 en `ms/f6-loyalty-table-payments`, pendiente de revisión): el hito MS ha terminado y `apps/api` ya no existe. Queda la fase final (Docker y k3d), al final del proyecto.
+> **Estado:** v0.8 (11-dic-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F6 hechas** (F6 revisada el 11-dic-2026): el hito MS ha terminado y `apps/api` ya no existe. Queda la fase final (Docker y k3d), al final del proyecto.
 > **Documentos relacionados:** [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md) · [ROADMAP.md](ROADMAP.md) · [STRIDE.md](STRIDE.md)
 >
 > Las afirmaciones sobre el código actual llevan `[HECHO]` (comprobadas en el repositorio a fecha de este documento). Las estimaciones y elecciones de diseño de este plan, `[HIPÓTESIS]`.
