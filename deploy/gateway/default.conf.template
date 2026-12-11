@@ -5,7 +5,7 @@
 #
 # Las URL de los servicios y la dirección de escucha son variables (${VARIABLE}). En local las
 # sustituye `pnpm poc:infra start`, que arranca nginx sin Docker; en la fase final (Kubernetes) lo
-# hará la imagen oficial de nginx. Hasta F6.3, table-payments apunta a apps/api.
+# hará la imagen oficial de nginx.
 #
 # La petición pasa tal cual: la IP del comensal viaja en x-cc-client-ip con el secreto de los BFF
 # (ADR-021), traceparent continúa la traza (ADR-027) y el cuerpo de los webhooks llega intacto para
@@ -86,9 +86,9 @@ server {
   location /v1/fake-psp/sessions/ { add_header X-CC-Upstream fake-psp always; proxy_pass ${FAKE_PSP_URL}; }
   location /v1/merchant/fake-pos { add_header X-CC-Upstream fake-pos always; proxy_pass ${FAKE_POS_URL}; }
 
-  # --- salud y documentación de la API (Swagger solo existe fuera de producción) ----------------
-  location = /v1/health { add_header X-CC-Upstream api always; proxy_pass ${API_URL}; }
-  location /docs { add_header X-CC-Upstream api always; proxy_pass ${API_URL}; }
+  # --- salud y Swagger de table-payments (fuera de producción); cada servicio tiene el suyo en su puerto
+  location = /v1/health { add_header X-CC-Upstream table-payments always; proxy_pass ${TABLE_PAYMENTS_URL}; }
+  location /docs { add_header X-CC-Upstream table-payments always; proxy_pass ${TABLE_PAYMENTS_URL}; }
 
   location / {
     default_type application/problem+json;

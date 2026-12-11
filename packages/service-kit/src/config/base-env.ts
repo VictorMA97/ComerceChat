@@ -15,8 +15,6 @@ export const baseEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
-  /** Puerto HTTP del servicio. Se le llama a través del gateway (:4000, ADR-030). */
-  API_PORT: z.coerce.number().int().positive().default(4100),
   /** all = HTTP + workers en el mismo proceso (PoC); http / worker para separarlos (ARCHITECTURE §2). */
   PROCESS_ROLE: z.enum(['all', 'http', 'worker']).default('all'),
   /** Prefijo de las colas en Redis: permite que los tests no compartan colas con `pnpm dev`. */
@@ -44,8 +42,8 @@ export const baseEnvSchema = z.object({
   IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:4101'),
   /** merchant-venues (MS F5): comercios, locales, mesas y QR estáticos (`/v1/internal/venues/*`). */
   VENUES_INTERNAL_URL: z.string().url().default('http://localhost:4102'),
-  /** table-payments: reclamar pagos, cupones y QR de cobro (`/v1/internal/payments/*`, `coupons`). */
-  PAYMENTS_INTERNAL_URL: z.string().url().default('http://localhost:4100'),
+  /** table-payments (MS F6): reclamar pagos, cupones y QR de cobro (`/v1/internal/payments/*`, `coupons`). */
+  PAYMENTS_INTERNAL_URL: z.string().url().default('http://localhost:4103'),
   /** loyalty (MS F6): puntos del justificante (`/v1/internal/loyalty/*`). */
   LOYALTY_INTERNAL_URL: z.string().url().default('http://localhost:4104'),
 });

@@ -3,12 +3,12 @@ import { and, eq, lt } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { AppError } from '../common/app-error.js';
 import { DB, type Database } from '../db/database.js';
-import { idempotencyKeys, type IdempotencyTable } from '../db/platform.js';
+import { type IdempotencyTable } from '../db/tables.js';
 
 const KEY_PATTERN = /^[A-Za-z0-9_:-]{8,200}$/;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
 
-/** Tabla `idempotency_keys` del servicio (la de su esquema; por defecto, la de `platform`). */
+/** Tabla `idempotency_keys` del esquema del servicio (`IdempotencyModule.forRoot`). */
 export const IDEMPOTENCY_TABLE = Symbol('IDEMPOTENCY_TABLE');
 
 /**
@@ -19,7 +19,7 @@ export const IDEMPOTENCY_TABLE = Symbol('IDEMPOTENCY_TABLE');
 export class IdempotencyService {
   constructor(
     @Inject(DB) private readonly db: Database,
-    @Inject(IDEMPOTENCY_TABLE) private readonly table: IdempotencyTable = idempotencyKeys,
+    @Inject(IDEMPOTENCY_TABLE) private readonly table: IdempotencyTable,
   ) {}
 
   async run<T>(

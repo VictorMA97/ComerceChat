@@ -27,10 +27,15 @@ const secrets = {
 
 /**
  * Valores de un .env.local antiguo que ya no sirven. F2 (ADR-030): el gateway nginx ocupa el 4000 y
- * la API pasa al 4100; API_BASE_URL sigue en el 4000, porque se llama a través del gateway.
+ * la API pasó al 4100. F6: la API es el servicio table-payments, en el 4103. API_BASE_URL sigue en
+ * el 4000, porque se llama a través del gateway.
  */
 const MIGRATIONS = [
-  { from: /^API_PORT=4000$/m, to: 'API_PORT=4100', why: 'el gateway nginx ocupa el 4000' },
+  {
+    from: /^API_PORT=\d+$/m,
+    to: 'TABLE_PAYMENTS_PORT=4103',
+    why: 'MS F6: la API es ahora el servicio table-payments',
+  },
 ];
 
 if (existsSync(target) && !force) {

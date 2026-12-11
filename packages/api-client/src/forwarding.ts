@@ -2,7 +2,7 @@
 const looksLikeIp = (v: string) =>
   /^\d{1,3}(\.\d{1,3}){3}$/.test(v) || (/^[0-9a-fA-F:.]{2,45}$/.test(v) && v.includes(':'));
 
-/** Deben coincidir con `apps/api/src/common/client-ip.ts`. */
+/** Deben coincidir con `packages/service-kit/src/http/client-ip.ts`. */
 export const PROXY_AUTH_HEADER = 'x-cc-proxy-auth';
 export const CLIENT_IP_HEADER = 'x-cc-client-ip';
 

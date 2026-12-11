@@ -15,7 +15,7 @@ import {
 } from '@comercechat/contracts';
 import { safeErrorForLog } from '../common/safe-error.js';
 import { DB, type Database } from '../db/database.js';
-import { outboxEvents, type OutboxTable } from '../db/platform.js';
+import { type OutboxTable } from '../db/tables.js';
 import { QueueService } from '../queue/queue.service.js';
 import type { NewJob } from '../queue/queue.types.js';
 import { type DomainEventJob, DomainEventsConsumer } from './domain-events-consumer.js';
@@ -39,7 +39,7 @@ export class OutboxRelayService implements OnApplicationBootstrap, OnApplication
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly queues: QueueService,
-    @Inject(OUTBOX_TABLE) private readonly table: OutboxTable = outboxEvents,
+    @Inject(OUTBOX_TABLE) private readonly table: OutboxTable,
     private readonly consumer: DomainEventsConsumer = new DomainEventsConsumer(queues),
   ) {}
 

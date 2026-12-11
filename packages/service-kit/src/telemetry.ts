@@ -62,7 +62,7 @@ class RedactingSpanProcessor implements SpanProcessor {
  * Devuelve la función que vacía y cierra el exportador.
  */
 /** `service`: nombre del servicio en las trazas (se le añade el rol del proceso). */
-export function startTelemetry(env: Env, service = 'comercechat-api'): () => Promise<void> {
+export function startTelemetry(env: Env, service: string): () => Promise<void> {
   if (env.TELEMETRY !== 'on') return () => Promise.resolve();
   register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
 

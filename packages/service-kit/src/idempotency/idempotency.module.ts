@@ -1,17 +1,14 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { idempotencyKeys, type IdempotencyTable } from '../db/platform.js';
+import { type IdempotencyTable } from '../db/tables.js';
 import { IDEMPOTENCY_TABLE, IdempotencyService } from './idempotency.service.js';
 
 /**
- * Idempotency-Key de los POST que crean pagos, reembolsos, canjes o campañas (ADR-015). Sin
- * `forRoot`, la tabla de `platform`; con `forRoot(tabla)`, la del esquema del servicio (MIGRACION §3.4).
+ * Idempotency-Key de los POST que crean pagos, reembolsos, canjes o campañas (ADR-015), con la tabla
+ * del esquema del servicio (`idempotencyKeysTable`, MIGRACION §3.4).
  */
-@Module({
-  providers: [IdempotencyService, { provide: IDEMPOTENCY_TABLE, useValue: idempotencyKeys }],
-  exports: [IdempotencyService],
-})
+@Module({})
 export class IdempotencyModule {
-  static forRoot(table: IdempotencyTable = idempotencyKeys): DynamicModule {
+  static forRoot(table: IdempotencyTable): DynamicModule {
     return {
       module: IdempotencyModule,
       providers: [IdempotencyService, { provide: IDEMPOTENCY_TABLE, useValue: table }],

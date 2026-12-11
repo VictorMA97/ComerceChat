@@ -1,1 +1,0 @@
-ALTER TABLE "platform"."outbox_events" ADD COLUMN "trace_context" jsonb;
