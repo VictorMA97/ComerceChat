@@ -6,9 +6,7 @@ const base = {
   REDIS_URL: 'redis://localhost:6379',
   WEB_QR_BASE_URL: 'http://localhost:3000',
   MERCHANT_PANEL_BASE_URL: 'http://localhost:3001',
-  JWT_SECRET: 'x'.repeat(32),
   QR_HMAC_SECRET: 'y'.repeat(32),
-  PII_ENCRYPTION_KEY: 'z'.repeat(32),
   FAKE_PSP_WEBHOOK_SECRET: 'w'.repeat(32),
   PAYMENT_STATUS_SECRET: 'v'.repeat(32),
   INTERNAL_PROXY_SECRET: 'u'.repeat(32),
@@ -38,9 +36,7 @@ describe('parseEnv', () => {
     const real = {
       PAYMENT_PROVIDER: 'stripe',
       POS_CONNECTOR: 'manual',
-      OTP_SENDER: 'console',
       STORAGE_DRIVER: 'local',
-      AUTH_PROVIDER: 'local',
       RATE_LIMITS: 'on',
     } as const;
     const queueRules = (v: string[]) => v.filter((m) => !m.startsWith('Proveedores simulados'));
@@ -58,6 +54,6 @@ describe('parseEnv', () => {
   });
 
   it('exige secretos de al menos 32 caracteres', () => {
-    expect(() => parseEnv({ ...base, JWT_SECRET: 'corto' })).toThrow(/JWT_SECRET/);
+    expect(() => parseEnv({ ...base, QR_HMAC_SECRET: 'corto' })).toThrow(/QR_HMAC_SECRET/);
   });
 });

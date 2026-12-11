@@ -10,15 +10,15 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { hashPassword } from '../src/identity/auth/passwords.js';
 import { CLIENT_IP_HEADER, PROXY_AUTH_HEADER } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as idn from '@comercechat/identity/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
-import { apiPort, startServices } from './simulators.js';
+import { hashPassword } from '@comercechat/identity';
+import { apiPort, routed, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
-import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
 
 // Este fichero prueba los límites: se activan aunque vitest los desactive para el resto (cada fichero
@@ -48,8 +48,8 @@ describe('Seguridad (E2E)', () => {
   let locationId: string;
   const codes = new Map<string, string>();
   const env = loadEnv();
-  const http = () => request(app.getHttpServer());
-  let simulators: { close: () => Promise<void> } | undefined;
+  const http = routed(() => app);
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
   /** Petición como si llegara desde Next con la IP `ip` del navegador. */
   const via = <T extends request.Test>(r: T, ip = freshIp()) =>
     r.set(PROXY_AUTH_HEADER, env.INTERNAL_PROXY_SECRET).set(CLIENT_IP_HEADER, ip);
@@ -57,13 +57,13 @@ describe('Seguridad (E2E)', () => {
   async function newMerchantUser(role: 'OWNER' | 'STAFF' = 'OWNER') {
     const email = `sec-${role.toLowerCase()}-${rnd()}-${suffix}@e2e.test`;
     const [u] = await db
-      .insert(s.merchantUsers)
+      .insert(idn.merchantUsers)
       .values({
         merchantId,
         email,
         passwordHash: await hashPassword('secreto123'),
         role,
-        ...(role === 'OWNER' ? testMfaColumns(env) : {}),
+        ...(role === 'OWNER' ? testMfaColumns() : {}),
       })
       .returning();
     const token = await merchantLogin((path) => via(http().post(path)), email);
@@ -108,11 +108,10 @@ describe('Seguridad (E2E)', () => {
   };
 
   beforeAll(async () => {
-    simulators = await startServices();
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(OTP_SENDER)
-      .useValue({ send: async (p: string, c: string) => void codes.set(p, c) })
-      .compile();
+    simulators = await startServices({
+      otpSender: { send: async (p: string, c: string) => void codes.set(p, c) },
+    });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureApi(app, env);
     await app.listen(apiPort());
@@ -251,16 +250,19 @@ describe('Seguridad (E2E)', () => {
     it('una baja o un cambio de rol se aplican sin esperar a que caduque el token', async () => {
       const u = await newMerchantUser('OWNER');
       const auth = { authorization: `Bearer ${u.token}` };
-      await db.update(s.merchantUsers).set({ role: 'STAFF' }).where(eq(s.merchantUsers.id, u.id));
+      await db
+        .update(idn.merchantUsers)
+        .set({ role: 'STAFF' })
+        .where(eq(idn.merchantUsers.id, u.id));
       const promo = await via(http().post('/v1/merchant/promotions'))
         .set(auth)
         .send({ name: 'No debería', discountCents: 500, minSpendCents: 0, validDays: 10 });
       expect(promo.body.code).toBe('FORBIDDEN_ROLE');
 
       await db
-        .update(s.merchantUsers)
+        .update(idn.merchantUsers)
         .set({ status: 'DISABLED' })
-        .where(eq(s.merchantUsers.id, u.id));
+        .where(eq(idn.merchantUsers.id, u.id));
       expect((await via(http().get('/v1/merchant/me')).set(auth)).status).toBe(401);
     });
 
@@ -274,7 +276,7 @@ describe('Seguridad (E2E)', () => {
       ).toBe(401);
 
       expect((await via(http().get('/v1/me')).set(asUser)).status).toBe(200);
-      await db.update(s.users).set({ status: 'BLOCKED' }).where(eq(s.users.id, user.id));
+      await db.update(idn.users).set({ status: 'BLOCKED' }).where(eq(idn.users.id, user.id));
       expect((await via(http().get('/v1/me')).set(asUser)).status).toBe(401);
     });
 

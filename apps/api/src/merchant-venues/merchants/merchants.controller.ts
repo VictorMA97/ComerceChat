@@ -10,7 +10,7 @@ import type { MerchantLoginResult, MerchantMe } from '@comercechat/shared-types'
 import { Throttle } from '@nestjs/throttler';
 import { IsEmail, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { AppError, ClientIp, RATE_LIMITS } from '@comercechat/service-kit';
-import { IdentityDirectory } from '../../identity/public/identity-directory.js';
+import { IdentityClient } from '../../clients/identity.module.js';
 import { VenuesDirectory } from '../public/venues-directory.js';
 import { MerchantsService } from './merchants.service.js';
 
@@ -45,7 +45,7 @@ class RegisterMerchantDto {
 export class MerchantsController {
   constructor(
     private readonly merchants: MerchantsService,
-    private readonly identity: IdentityDirectory,
+    private readonly identity: IdentityClient,
     private readonly venues: VenuesDirectory,
   ) {}
 

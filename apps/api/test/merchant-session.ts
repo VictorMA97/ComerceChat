@@ -1,15 +1,13 @@
 // Sesión del panel en los E2E: contraseña + segundo factor (ADR-025) con el secreto de prueba.
 import type request from 'supertest';
 import { expect } from 'vitest';
-import { POC_TOTP_SECRET } from '../src/identity/auth/poc-mfa.js';
-import { totp } from '../src/identity/auth/totp.js';
+import { loadIdentityEnv, POC_TOTP_SECRET, totp } from '@comercechat/identity';
 import { encryptPii } from '@comercechat/service-kit';
-import type { Env } from '../src/config/env.js';
 
 /** Columnas para insertar un usuario del comercio con el doble factor ya activado. */
-export const testMfaColumns = (env: Env) => ({
+export const testMfaColumns = () => ({
   mfaEnabled: true,
-  mfaSecretEnc: encryptPii(POC_TOTP_SECRET, env.PII_ENCRYPTION_KEY),
+  mfaSecretEnc: encryptPii(POC_TOTP_SECRET, loadIdentityEnv().PII_ENCRYPTION_KEY),
   mfaEnabledAt: new Date(),
 });
 

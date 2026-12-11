@@ -8,7 +8,7 @@ import {
   USER_AUDIENCE,
 } from '../auth/token-revocation.service.js';
 import { newId } from '@comercechat/service-kit';
-import { DB, type Database } from '../../db/client.js';
+import { DB, type Database } from '../db/client.js';
 import { users } from '../schema/users.js';
 
 interface UserJwtPayload {

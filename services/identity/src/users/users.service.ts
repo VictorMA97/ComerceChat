@@ -2,9 +2,9 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { ConsentsInput, MeView } from '@comercechat/shared-types';
 import { and, desc, eq } from 'drizzle-orm';
 import { AppError, encryptPii, decryptPii, hashPii } from '@comercechat/service-kit';
-import { ENV, type Env } from '../../config/env.js';
-import { DB, type Database } from '../../db/client.js';
-import { VenuesDirectory } from '../../merchant-venues/public/venues-directory.js';
+import { ENV, type Env } from '../config/env.js';
+import { DB, type Database } from '../db/client.js';
+import { VenuesClient } from '../venues-client.js';
 import { userConsents, users } from '../schema/users.js';
 import { maskPhone } from './phone.js';
 
@@ -16,7 +16,7 @@ export class UsersService {
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(ENV) private readonly env: Env,
-    private readonly venues: VenuesDirectory,
+    private readonly venues: VenuesClient,
   ) {}
 
   /** Crea el usuario o recupera el existente por el hash del teléfono (el número va cifrado). */

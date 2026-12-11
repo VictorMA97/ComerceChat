@@ -43,6 +43,13 @@
       "when": 1796991411115,
       "tag": "0005_analytics_service",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796995064068,
+      "tag": "0006_identity_service",
+      "breakpoints": true
     }
   ]
 }

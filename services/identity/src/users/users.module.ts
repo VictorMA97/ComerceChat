@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { ENV, type Env } from '../../config/env.js';
+import { ENV, type Env } from '../config/env.js';
 import { ConsoleOtpSender, OTP_SENDER } from './otp-sender.js';
 import { OtpService } from './otp.service.js';
 import { USER_SESSION_VERIFIER } from '@comercechat/auth-client';

@@ -10,48 +10,29 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 // Selectores de proveedores (ARCHITECTURE §16.2). Los valores "simulados" están prohibidos en producción.
 const SIMULATED_VALUES = new Set(['fake', 'console', 'local']);
-const PROVIDER_SELECTORS = [
-  'PAYMENT_PROVIDER',
-  'POS_CONNECTOR',
-  'OTP_SENDER',
-  'STORAGE_DRIVER',
-  'AUTH_PROVIDER',
-] as const;
+// OTP_SENDER y AUTH_PROVIDER son de identity desde MS F5 (services/identity).
+const PROVIDER_SELECTORS = ['PAYMENT_PROVIDER', 'POS_CONNECTOR', 'STORAGE_DRIVER'] as const;
 
 /**
  * Configuración de la API: la común a todos los servicios (`baseEnvSchema`, service-kit) más la
  * propia. Al separar los servicios, cada uno ampliará el base solo con lo suyo (MIGRACION §3.2).
  */
 const envSchema = baseEnvSchema.extend({
-  SMTP_URL: z.string().url().default('smtp://localhost:1025'),
   /** URL pública de la API (el gateway): la usan los webhooks del PSP simulado. */
   API_BASE_URL: z.string().url().default('http://localhost:4000'),
   /** Simuladores como servicios aparte (MS F3): sus rutas /v1/internal/*. */
   FAKE_PSP_URL: z.string().url().default('http://localhost:4108'),
   FAKE_POS_URL: z.string().url().default('http://localhost:4109'),
+  /** identity como servicio aparte (MS F5): sesiones y usuarios del comercio. */
+  IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:4101'),
   WEB_QR_BASE_URL: z.string().url(),
   MERCHANT_PANEL_BASE_URL: z.string().url(),
   PAYMENT_PROVIDER: z.enum(['fake', 'stripe']).default('fake'),
   POS_CONNECTOR: z.enum(['fake', 'manual']).default('fake'),
-  OTP_SENDER: z.enum(['console']).default('console'),
   STORAGE_DRIVER: z.enum(['local']).default('local'),
-  AUTH_PROVIDER: z.enum(['local']).default('local'),
-  JWT_SECRET: secret,
-  /** Sesión del comensal en la web QR (PoC: 30 días, sin token de renovación). */
-  JWT_USER_TTL_SECONDS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(30 * 24 * 60 * 60),
-  JWT_MERCHANT_TTL_SECONDS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(8 * 60 * 60),
   QR_HMAC_SECRET: secret,
   /** Clave Ed25519 (PKCS#8 DER, base64url) para firmar los QR dinámicos. */
   QR_SIGNING_KEY: z.string().min(40, 'falta QR_SIGNING_KEY (ejecuta pnpm poc:keys)'),
-  PII_ENCRYPTION_KEY: secret,
   FAKE_PSP_WEBHOOK_SECRET: secret,
   /** HMAC del token de estado de un pago (ADR-021). Distinto de JWT_SECRET: una clave, un uso. */
   PAYMENT_STATUS_SECRET: secret,

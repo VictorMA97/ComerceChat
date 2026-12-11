@@ -1,9 +1,24 @@
-import { Controller, Get, HttpStatus, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ArrayMaxSize, IsArray, IsUUID } from 'class-validator';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { LocationInfo, TableInfo, TablePlace } from '@comercechat/contracts';
 import type { QrResolution } from '@comercechat/shared-types';
 import { AppError, InternalAuthGuard } from '@comercechat/service-kit';
 import { VenuesDirectory } from './venues-directory.js';
+
+class MerchantIdsDto {
+  @IsArray() @ArrayMaxSize(200) @IsUUID('all', { each: true }) ids: string[];
+}
 
 /** VenuesDirectory por HTTP para otros servicios (MIGRACION §3.3). */
 @ApiExcludeController()
@@ -16,6 +31,13 @@ export class VenuesInternalController {
   @Get('qr/:code')
   resolveQr(@Param('code') code: string): Promise<QrResolution> {
     return this.venues.resolveQr(code);
+  }
+
+  /** Nombre comercial de cada comercio pedido; los que no existen no aparecen (identity). */
+  @Post('merchant-names')
+  @HttpCode(200)
+  async merchantNames(@Body() dto: MerchantIdsDto): Promise<Record<string, string>> {
+    return Object.fromEntries(await this.venues.merchantNames(dto.ids));
   }
 
   @Get('merchants/:merchantId/locations')

@@ -431,7 +431,7 @@ async function startGateway() {
   const vars = {
     GATEWAY_LISTEN: `127.0.0.1:${PORTS.gateway}`,
     API_URL: api,
-    IDENTITY_URL: api,
+    IDENTITY_URL: 'http://127.0.0.1:4101',
     MERCHANT_VENUES_URL: api,
     TABLE_PAYMENTS_URL: api,
     LOYALTY_URL: api,
@@ -484,7 +484,7 @@ http {
     await waitPort(PORTS.gateway, 'El gateway');
   }
   log(
-    `Gateway nginx             http://localhost:${PORTS.gateway} → API :${apiPort}, servicios :4105-:4109`,
+    `Gateway nginx             http://localhost:${PORTS.gateway} → API :${apiPort}, servicios :4101 y :4105-:4109`,
   );
 }
 

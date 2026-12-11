@@ -5,8 +5,8 @@ import type { LoginResponse, MerchantLoginResult } from '@comercechat/shared-typ
 import { eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { AuditEmitter, AppError, newId, hashPii, REDIS } from '@comercechat/service-kit';
-import { ENV, type Env } from '../../config/env.js';
-import { DB, type Database } from '../../db/client.js';
+import { ENV, type Env } from '../config/env.js';
+import { DB, type Database } from '../db/client.js';
 import { merchantUsers } from '../schema/merchant-users.js';
 import {
   MERCHANT_AUTH_PROVIDER,

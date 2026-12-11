@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
-import { ENV, type Env } from '../../config/env.js';
+import { ENV, type Env } from '../config/env.js';
 import { AuthController } from './auth.controller.js';
 import {
   IdentityInternalController,

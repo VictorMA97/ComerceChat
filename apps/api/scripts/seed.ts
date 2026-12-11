@@ -2,12 +2,13 @@
 // Uso: pnpm db:seed. Crece con cada hito (P2: caja simulada con carta y cuentas abiertas;
 // P4: fidelización, recompensas, promoción «Vuelve y te invitamos», cupones e historial de pagos).
 import { sql } from 'drizzle-orm';
-import { hashPassword } from '../src/identity/auth/passwords.js';
-import { POC_TOTP_SECRET } from '../src/identity/auth/poc-mfa.js';
 import { newId, encryptPii, hashPii } from '@comercechat/service-kit';
 import { loadEnv } from '../src/config/env.js';
 // El simulador de caja es un servicio aparte (MS F3); el seed local escribe también sus tablas.
 import { paymentFacts } from '@comercechat/analytics/schema';
+// identity es un servicio aparte (MS F5): sus usuarios de prueba, con su clave de datos personales.
+import { hashPassword, loadIdentityEnv, POC_TOTP_SECRET } from '@comercechat/identity';
+import * as idn from '@comercechat/identity/schema';
 import * as pos from '@comercechat/fake-pos/schema';
 import { FAKE_POS_MENU } from '@comercechat/fake-pos';
 import { generateShortCode, qrUrl, signQr } from '../src/merchant-venues/qr/qr-signature.js';
@@ -15,6 +16,7 @@ import { createDatabase } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
 
 const env = loadEnv();
+const { PII_ENCRYPTION_KEY } = loadIdentityEnv();
 if (env.NODE_ENV === 'production') throw new Error('El seed no puede ejecutarse en producción');
 
 const PASSWORD = 'poc1234';
@@ -102,7 +104,8 @@ try {
 
   await db.transaction(async (tx) => {
     await tx.execute(sql`
-      truncate table platform.outbox_events, platform.idempotency_keys, audit.audit_logs,
+      truncate table platform.outbox_events, platform.idempotency_keys, identity.outbox_events,
+        audit.audit_logs,
         analytics.payment_facts,
         payments.psp_webhook_events, payments.transactions, payments.coupon_redemptions,
         payments.coupons, payments.order_allocations, payments.payments, payments.payment_qr_codes,
@@ -131,7 +134,7 @@ try {
         })
         .returning();
 
-      await tx.insert(s.merchantUsers).values(
+      await tx.insert(idn.merchantUsers).values(
         m.users.map((u) => ({
           ...u,
           merchantId: merchant!.id,
@@ -140,7 +143,7 @@ try {
           ...(u.role === 'OWNER'
             ? {
                 mfaEnabled: true,
-                mfaSecretEnc: encryptPii(POC_TOTP_SECRET, env.PII_ENCRYPTION_KEY),
+                mfaSecretEnc: encryptPii(POC_TOTP_SECRET, PII_ENCRYPTION_KEY),
                 mfaEnabledAt: new Date(),
               }
             : {}),
@@ -228,14 +231,14 @@ try {
     const dinerIds: string[] = [];
     for (const d of DINERS) {
       const [user] = await tx
-        .insert(s.users)
+        .insert(idn.users)
         .values({
-          phoneE164Enc: encryptPii(d.phone, env.PII_ENCRYPTION_KEY),
-          phoneHash: hashPii(d.phone, env.PII_ENCRYPTION_KEY),
+          phoneE164Enc: encryptPii(d.phone, PII_ENCRYPTION_KEY),
+          phoneHash: hashPii(d.phone, PII_ENCRYPTION_KEY),
           name: d.name,
         })
         .returning();
-      await tx.insert(s.userConsents).values({
+      await tx.insert(idn.userConsents).values({
         userId: user!.id,
         type: 'TERMS',
         granted: true,
@@ -248,7 +251,7 @@ try {
     // Lucía es cliente habitual de Casa Pepe: comparte sus datos, tiene puntos y un cupón (P4).
     const casaPepe = created[0]!;
     const [lucia, marcos] = dinerIds as [string, string];
-    await tx.insert(s.userConsents).values({
+    await tx.insert(idn.userConsents).values({
       userId: lucia,
       type: 'SHARE_WITH_MERCHANT',
       merchantId: casaPepe.merchantId,

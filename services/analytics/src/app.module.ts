@@ -1,15 +1,14 @@
 import { Global, Module } from '@nestjs/common';
-import { HttpMerchantSessionVerifier, MERCHANT_SESSION_VERIFIER } from '@comercechat/auth-client';
+import { httpMerchantSessionVerifier } from '@comercechat/auth-client';
 import {
   DomainEventsModule,
   HealthController,
-  InternalHttpClient,
   RedisModule,
   ThrottlingModule,
 } from '@comercechat/service-kit';
 import { AnalyticsController } from './analytics.controller.js';
 import { AnalyticsService } from './analytics.service.js';
-import { ENV, type Env, loadEnv } from './config/env.js';
+import { ENV, loadEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 
 @Global()
@@ -26,14 +25,7 @@ class ConfigModule {}
   providers: [
     AnalyticsService,
     // El panel llama con la sesión del comercio: se valida en identity por HTTP.
-    {
-      provide: MERCHANT_SESSION_VERIFIER,
-      inject: [ENV],
-      useFactory: (env: Env) =>
-        new HttpMerchantSessionVerifier(
-          new InternalHttpClient('identity', env.API_INTERNAL_URL, env.INTERNAL_SERVICE_SECRET),
-        ),
-    },
+    httpMerchantSessionVerifier,
   ],
 })
 export class AppModule {}

@@ -6,18 +6,17 @@ import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { and, eq } from 'drizzle-orm';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as idn from '@comercechat/identity/schema';
 import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
 import { fakePspSessions } from '@comercechat/fake-psp';
-import { analytics, apiPort, fakePsp, startServices } from './simulators.js';
+import { hashPassword } from '@comercechat/identity';
+import { analytics, apiPort, fakePsp, routed, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
-import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
 
 const suffix = Date.now().toString(36);
@@ -46,8 +45,8 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
   let userToken: string;
   const codes = new Map<string, string>();
   const phone = `+34699${rnd()}`;
-  const http = () => request(app.getHttpServer());
-  let simulators: { close: () => Promise<void> } | undefined;
+  const http = routed(() => app);
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
 
   async function tableWithBill(label: string, items: [string, number, number][]) {
     const qrService = app.get(QrService);
@@ -90,12 +89,11 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     http()[method](path).set('authorization', `Bearer ${userToken}`);
 
   beforeAll(async () => {
-    simulators = await startServices();
+    simulators = await startServices({
+      otpSender: { send: async (p: string, c: string) => void codes.set(p, c) },
+    });
     const env = loadEnv();
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(OTP_SENDER)
-      .useValue({ send: async (p: string, c: string) => void codes.set(p, c) })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureApi(app, env);
     await app.listen(apiPort());
@@ -132,12 +130,12 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
       costPoints: 20,
       discountCents: 600,
     });
-    await db.insert(s.merchantUsers).values({
+    await db.insert(idn.merchantUsers).values({
       merchantId: m!.id,
       email: `puntos-${suffix}@e2e.test`,
       passwordHash: await hashPassword('secreto123'),
       role: 'OWNER',
-      ...testMfaColumns(env),
+      ...testMfaColumns(),
     });
     merchantToken = await merchantLogin((path) => http().post(path), `puntos-${suffix}@e2e.test`);
     const promo = await http()

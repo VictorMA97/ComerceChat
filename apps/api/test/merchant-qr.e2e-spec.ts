@@ -1,23 +1,24 @@
 // Prueba E2E contra Postgres y Redis reales (DATABASE_URL / REDIS_URL de .env.local).
 // Crea su propio comercio con emails únicos, así que no interfiere con los datos de `pnpm db:seed`.
 import 'reflect-metadata';
-import { apiPort, startServices } from './simulators.js';
+import { hashPassword } from '@comercechat/identity';
+import { apiPort, identity, startServices } from './simulators.js';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
+import * as idn from '@comercechat/identity/schema';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
 
 describe('Comercio: autenticación, mesas y QR (E2E)', () => {
   let app: INestApplication;
-  let simulators: { close: () => Promise<void> } | undefined;
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
   const suffix = Date.now().toString(36);
   const owner = `owner-${suffix}@e2e.test`;
   const staff = `staff-${suffix}@e2e.test`;
@@ -46,8 +47,8 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
           status: 'ACTIVE',
         })
         .returning();
-      await tx.insert(s.merchantUsers).values([
-        { merchantId: m!.id, email: owner, passwordHash, role: 'OWNER', ...testMfaColumns(env) },
+      await tx.insert(idn.merchantUsers).values([
+        { merchantId: m!.id, email: owner, passwordHash, role: 'OWNER', ...testMfaColumns() },
         { merchantId: m!.id, email: staff, passwordHash, role: 'STAFF' },
       ]);
       const [loc] = await tx
@@ -81,14 +82,14 @@ describe('Comercio: autenticación, mesas y QR (E2E)', () => {
     if (!sessions.has(email)) {
       sessions.set(
         email,
-        merchantLogin((path) => request(app.getHttpServer()).post(path), email),
+        merchantLogin((path) => identity().post(path), email),
       );
     }
     return sessions.get(email)!;
   };
 
   it('rechaza credenciales incorrectas con problem+json', async () => {
-    const res = await request(app.getHttpServer())
+    const res = await identity()
       .post('/v1/merchant/auth/login')
       .send({ email: owner, password: 'incorrecta' });
     expect(res.status).toBe(401);

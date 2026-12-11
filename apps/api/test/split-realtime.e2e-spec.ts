@@ -9,14 +9,14 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { RealtimeEvent } from '@comercechat/shared-types';
 import { eq, inArray } from 'drizzle-orm';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { apiPort, fakePos, fakePsp, realtimeUrl, startServices } from './simulators.js';
+import * as idn from '@comercechat/identity/schema';
+import { hashPassword } from '@comercechat/identity';
+import { apiPort, fakePos, fakePsp, realtimeUrl, routed, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 
 const suffix = Date.now().toString(36);
@@ -74,8 +74,8 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
   let db: Database;
   let locationId: string;
   let token: string;
-  const http = () => request(app.getHttpServer());
-  let simulators: { close: () => Promise<void> } | undefined;
+  const http = routed(() => app);
+  let simulators: Awaited<ReturnType<typeof startServices>> | undefined;
 
   async function tableWithBill(label: string, items: [string, number, number][]) {
     const qrService = app.get(QrService);
@@ -145,7 +145,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
       .returning();
     locationId = loc!.id;
     await db.insert(posDb.fakePosLocations).values({ locationId, healthy: true });
-    await db.insert(s.merchantUsers).values({
+    await db.insert(idn.merchantUsers).values({
       merchantId: m!.id,
       email: `split-${suffix}@e2e.test`,
       passwordHash: await hashPassword('secreto123'),

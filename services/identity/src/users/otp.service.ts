@@ -2,7 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { createHash, randomInt } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { AppError, hashPii, REDIS } from '@comercechat/service-kit';
-import { ENV, type Env } from '../../config/env.js';
+import { ENV, type Env } from '../config/env.js';
 import { OTP_SENDER, type OtpSender } from './otp-sender.js';
 
 const TTL_SECONDS = 300;

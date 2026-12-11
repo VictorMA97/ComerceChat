@@ -5,11 +5,7 @@ import { eq } from 'drizzle-orm';
 import { AuditEmitter, AppError, newId } from '@comercechat/service-kit';
 import { ENV, type Env } from '../../config/env.js';
 import { DB, type Database } from '../../db/client.js';
-import {
-  emailTaken,
-  IdentityDirectory,
-  normalizeEmail,
-} from '../../identity/public/identity-directory.js';
+import { emailTaken, IdentityClient, normalizeEmail } from '../../clients/identity.module.js';
 import { merchants } from '../schema/merchants.js';
 
 export interface MerchantRegistration {
@@ -25,7 +21,7 @@ export class MerchantsService {
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(ENV) private readonly env: Env,
-    private readonly identity: IdentityDirectory,
+    private readonly identity: IdentityClient,
     private readonly audit: AuditEmitter,
   ) {}
 

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
-import { ENV, type Env } from '../../config/env.js';
+import { ENV, type Env } from '../config/env.js';
 
 /** Envío del código de un solo uso (D-04: SMS/WhatsApp en el MVP). */
 export interface OtpSender {
