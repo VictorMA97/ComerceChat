@@ -44,7 +44,7 @@ pnpm poc:up
 
 ### Puntos, cupones y analítica (P4)
 
-1. Paga una mesa y, en el justificante, **guarda tus puntos** con el número de demo **600 000 000** y el código **000000** (cualquier otro número recibe el código en la consola de la API y en Mailpit).
+1. Paga una mesa y, en el justificante, **guarda tus puntos** con el número de demo **600 000 000** y el código **000000** (cualquier otro número recibe el código en la consola del servicio identity y en Mailpit).
 2. Recibes el cupón **«Vuelve y te invitamos»**: aplícalo al pagar otra mesa (con 20 € o más).
 3. En **Mis puntos y cupones** canjea puntos por recompensas.
 4. En el panel: **Analítica** (hoy, 7 o 30 días) y **Promociones**.
@@ -76,10 +76,9 @@ Arranca un túnel HTTPS de Cloudflare (`cloudflared`, que se descarga en `.tools
 |---|---|
 | `pnpm dev` | Arranca los servicios (:4101–:4109), detrás del gateway del :4000, web QR (:3000) y panel (:3001) en modo desarrollo. El gateway y el resto de la infraestructura los levanta `pnpm poc:infra start` |
 | `pnpm lint` · `pnpm typecheck` · `pnpm build` | Calidad y build de todo el monorepo (Turborepo) |
-| `pnpm test` | Todos los tests (Vitest): unitarios + integración. La integración necesita Postgres y Redis arrancados |
-| `pnpm test:unit` · `pnpm test:integration` | Solo unitarios (sin infraestructura, cacheados por Turbo) · solo integración de la API (con `pnpm poc:infra start`) |
+| `pnpm test` | Todos los tests (Vitest): unitarios + integración. La integración necesita la infraestructura arrancada (`pnpm poc:infra start`) |
+| `pnpm test:unit` · `pnpm test:integration` | Solo unitarios (sin infraestructura, cacheados por Turbo) · solo integración (`services/table-payments/test`, levanta todos los servicios en su proceso; con `pnpm poc:infra start`) |
 | `pnpm format` · `pnpm format:check` | Formatea con Prettier · comprueba el formato sin escribir |
-
 | `pnpm db:generate` | Genera una migración SQL a partir de cambios en `services/<servicio>/src/schema` |
 | `pnpm db:migrate` | Crea los roles de Postgres de cada servicio (con el administrador) y aplica las migraciones de cada servicio con su rol |
 | `pnpm db:seed` | **Borra** y recrea los datos de prueba |
@@ -118,4 +117,4 @@ e2e                    Playwright: navegador (tests/) y pruebas de sistema (syst
 
 Documentación de diseño en [`docs/`](docs): [SPEC](docs/SPEC.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [ROADMAP](docs/ROADMAP.md) · [DEMO](docs/DEMO.md) · [STRIDE](docs/STRIDE.md) · [MIGRACION](docs/MIGRACION.md).
 
-**Migración a microservicios en curso** ([ADR-029](docs/DECISIONS.md#adr-029), [ADR-030](docs/DECISIONS.md#adr-030)): el backend se parte en servicios dentro de `services/`, detrás de un gateway nginx. La dockerización y el despliegue en Kubernetes (k3d) quedan para el final del proyecto. Mientras dura, los comandos y la estructura de arriba siguen valiendo; el plan y su avance están en [docs/MIGRACION.md](docs/MIGRACION.md).
+**Microservicios** ([ADR-029](docs/DECISIONS.md#adr-029), [ADR-030](docs/DECISIONS.md#adr-030)): el backend son los servicios de `services/`, detrás de un gateway nginx, con un esquema y un rol de Postgres por servicio (migración F0–F6 hecha). La dockerización y el despliegue en Kubernetes (k3d) quedan para el final del proyecto; el plan está en [docs/MIGRACION.md](docs/MIGRACION.md).

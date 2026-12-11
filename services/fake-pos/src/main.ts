@@ -3,6 +3,7 @@ import { startTelemetry } from '@comercechat/service-kit/telemetry';
 import { loadEnv } from './config/env.js';
 
 // La telemetría va antes que la app: sus hooks solo instrumentan los módulos importados después.
-startTelemetry(loadEnv(), 'comercechat-fake-pos');
+const env = loadEnv();
+const stopTelemetry = startTelemetry(env, 'comercechat-fake-pos');
 const { startServer } = await import('./server.js');
-await startServer();
+await startServer(env, stopTelemetry);

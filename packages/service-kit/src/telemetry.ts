@@ -14,7 +14,7 @@ import {
   type ReadableSpan,
   type Span,
   type SpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import type { Env } from './config/base-env.js';
 
@@ -72,7 +72,9 @@ export function startTelemetry(env: Env, service: string): () => Promise<void> {
       [ATTR_SERVICE_VERSION]: process.env.npm_package_version ?? '0.0.0',
       'deployment.environment.name': env.NODE_ENV,
     }),
-    spanProcessors: [new RedactingSpanProcessor(new BatchSpanProcessor(new OTLPTraceExporter()))],
+    spanProcessors: [
+      new RedactingSpanProcessor(new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })),
+    ],
     instrumentations: [
       new HttpInstrumentation({
         // Las sondas de salud no aportan nada y llenarían las trazas.

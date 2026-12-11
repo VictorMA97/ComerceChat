@@ -18,6 +18,7 @@ export * from './http/health.controller.js';
 export * from './http/internal-auth.guard.js';
 export * from './http/internal-client.js';
 export * from './http/problem.filter.js';
+export * from './http/start-service.js';
 export * from './http/throttling.js';
 export * from './idempotency/idempotency.module.js';
 export * from './idempotency/idempotency.service.js';

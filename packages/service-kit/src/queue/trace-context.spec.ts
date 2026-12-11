@@ -6,10 +6,10 @@ import {
   TraceFlags,
 } from '@opentelemetry/api';
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
+} from '@opentelemetry/sdk-trace';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { traced } from './queue.service.js';
 import { contextFrom, traceCarrier } from './trace-context.js';
@@ -38,7 +38,7 @@ const w3c: TextMapPropagator = {
 
 describe('contexto de traza en los trabajos de cola (ADR-027)', () => {
   const exporter = new InMemorySpanExporter();
-  const provider = new BasicTracerProvider({ spanProcessors: [new SimpleSpanProcessor(exporter)] });
+  const provider = new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] });
 
   beforeAll(() => {
     trace.setGlobalTracerProvider(provider);
