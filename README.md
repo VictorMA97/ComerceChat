@@ -115,6 +115,6 @@ tools/db               seed, db:reset y roles de Postgres (solo desarrollo)
 e2e                    Playwright: navegador (tests/) y pruebas de sistema (system/)
 ```
 
-Documentación de diseño en [`docs/`](docs): [SPEC](docs/SPEC.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [ROADMAP](docs/ROADMAP.md) · [DEMO](docs/DEMO.md) · [STRIDE](docs/STRIDE.md) · [MIGRACION](docs/MIGRACION.md).
+Documentación de diseño en [`docs/`](docs): [SPEC](docs/SPEC.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [ROADMAP](docs/ROADMAP.md) · [DEMO](docs/DEMO.md) · [STRIDE](docs/STRIDE.md) · [MIGRACION](docs/MIGRACION.md) · [DESPLIEGUE](docs/DESPLIEGUE.md).
 
-**Microservicios** ([ADR-029](docs/DECISIONS.md#adr-029), [ADR-030](docs/DECISIONS.md#adr-030)): el backend son los servicios de `services/`, detrás de un gateway nginx, con un esquema y un rol de Postgres por servicio (migración F0–F6 hecha). La dockerización y el despliegue en Kubernetes (k3d) quedan para el final del proyecto; el plan está en [docs/MIGRACION.md](docs/MIGRACION.md).
+**Microservicios** ([ADR-029](docs/DECISIONS.md#adr-029), [ADR-030](docs/DECISIONS.md#adr-030)): el backend son los servicios de `services/`, detrás de un gateway nginx, con un esquema y un rol de Postgres por servicio (migración F0–F6 hecha). La dockerización y el despliegue en Kubernetes (k3d) quedan para el final del proyecto; el plan está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).

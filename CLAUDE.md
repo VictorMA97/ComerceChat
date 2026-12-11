@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Estado del repositorio
 
-Monorepo pnpm + Turborepo. **PoC local completa:** hitos P1–P4 (`docs/ROADMAP.md` §2). Hay servicios NestJS en `services/*`, web QR y panel (Next.js): pago simulado de una mesa entera o dividida (partes iguales, por platos, por importe), cobro con QR generado desde la caja para cada mesa (ADR-023), vista de sala, tiempo real, alta del comensal con código, puntos, cupones y analítica (ADR-024). Recorrido manual en `docs/DEMO.md`. **M0 en curso** (ROADMAP §3): hechos el registro de comercios con doble factor TOTP (ADR-025), colas en SQS (ADR-026), trazas OpenTelemetry (ADR-027), auditoría de solo inserción con registro de actividad (ADR-028) y el STRIDE del pago; falta Sentry (requiere cuenta) y la prueba de D-03. **Migración a microservicios** (hito MS, ADR-029/030, `docs/MIGRACION.md`): F0 a F6 hechas y revisadas: `apps/api` ya no existe; nueve servicios en `services/*` detrás del gateway nginx, un esquema y un rol de Postgres por servicio, eventos versionados por outbox y pruebas de sistema contra el gateway. Queda la fase final (Docker y k3d), después del resto del proyecto. Comentarios, documentación y textos de UI en español.
+Monorepo pnpm + Turborepo. **PoC local completa:** hitos P1–P4 (`docs/ROADMAP.md` §2). Hay servicios NestJS en `services/*`, web QR y panel (Next.js): pago simulado de una mesa entera o dividida (partes iguales, por platos, por importe), cobro con QR generado desde la caja para cada mesa (ADR-023), vista de sala, tiempo real, alta del comensal con código, puntos, cupones y analítica (ADR-024). Recorrido manual en `docs/DEMO.md`. **M0 en curso** (ROADMAP §3): hechos el registro de comercios con doble factor TOTP (ADR-025), colas en SQS (ADR-026), trazas OpenTelemetry (ADR-027), auditoría de solo inserción con registro de actividad (ADR-028) y el STRIDE del pago; falta Sentry (requiere cuenta) y la prueba de D-03. **Migración a microservicios** (hito MS, ADR-029/030, `docs/MIGRACION.md`): F0 a F6 hechas y revisadas: `apps/api` ya no existe; nueve servicios en `services/*` detrás del gateway nginx, un esquema y un rol de Postgres por servicio, eventos versionados por outbox y pruebas de sistema contra el gateway. Queda la fase final (Docker, k3d y CI con imágenes), después del resto del proyecto; su plan está en `docs/DESPLIEGUE.md` (ADR-030/031). Comentarios, documentación y textos de UI en español.
 
 ## Comandos
 
@@ -55,6 +55,7 @@ ComerceChat es un producto de *pedir, pagar y volver* para restaurantes con serv
 | `docs/DEMO.md` | Recorrido manual de la PoC paso a paso y resolución de problemas |
 | `docs/STRIDE.md` | Modelo de amenazas del flujo de pago: mitigaciones con su test y riesgos abiertos por hito |
 | `docs/MIGRACION.md` | Plan de migración a microservicios (hito MS): servicios, datos, contratos, fases F0–F6, fase final (Docker y k3d) y recomendaciones DevOps |
+| `docs/DESPLIEGUE.md` | Plan de la fase final: imágenes Docker, clúster k3d, manifiestos Kustomize, comandos `pnpm k8s:*`, e2e contra k3d, CI (ADR-031) y sub-pasos D1–D6 |
 
 Convenciones de la documentación:
 - Etiquetas `[HECHO]`, `[HIPÓTESIS]`, `[INCIERTO]` en afirmaciones y cifras; mantenlas al editar.

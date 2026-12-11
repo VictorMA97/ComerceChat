@@ -388,7 +388,8 @@ outbox_events(id, aggregate, aggregate_id, type, payload JSONB, created_at, publ
 - **Despliegue:**
   - Una imagen por servicio y manifiestos Kustomize (base + overlay `local`) en `deploy/k8s`.
   - Las migraciones de cada servicio son un `Job` previo y deben ser compatibles hacia atrás (patrón *expand/contract*).
-  - ~~GitHub Actions → ECR → ECS Fargate~~ *(ADR-011, sustituida por ADR-030)*. CI/CD y entrega continua son recomendaciones ([MIGRACION.md §9](MIGRACION.md#recomendaciones-devops)).
+  - ~~GitHub Actions → ECR → ECS Fargate~~ *(ADR-011, sustituida por ADR-030)*. La CI construye las imágenes en cada PR y pasa el e2e contra k3d en `master` ([ADR-031](DECISIONS.md#adr-031)); publicar imágenes y la entrega continua son recomendaciones ([MIGRACION.md §9](MIGRACION.md#recomendaciones-devops)).
+  - Plan detallado (imágenes, clúster, manifiestos, comandos): [DESPLIEGUE.md](DESPLIEGUE.md).
 - La **web QR y el panel** se publican con el balanceador de k3d. La API solo es accesible desde dentro del clúster, por el gateway nginx (ADR-021). CDN/WAF: D-07.
 - **App móvil:** EAS Build → TestFlight / Play interno; EAS Update para cambios de JS.
 - **Copias de seguridad:** ~~recuperación a un punto en el tiempo en RDS (35 días) + instantánea diaria en otra región de la UE~~ *pendiente de D-07*. Prueba de restauración trimestral.

@@ -556,6 +556,29 @@
   - Terraform y el despliegue en ECS salen de M0.
   - Lo que ARCHITECTURE §14 atribuía a AWS (RDS Multi-AZ, KMS, Secrets Manager, copias en otra región, WAF) queda pendiente de D-07. En local, los secretos van en `Secret` de Kubernetes generados desde `.env.local`.
   - NFR-06 (datos en la UE) se mantiene como requisito; la región concreta depende de D-07.
+- **Plan detallado:** [DESPLIEGUE.md](DESPLIEGUE.md) (imágenes, clúster, manifiestos, comandos y sub-pasos de la fase final).
+
+<a id="adr-031"></a>
+## ADR-031: CI con imágenes en cada PR y e2e contra k3d en `master` (fase final)
+
+- **Estado:** Aceptada (11-dic-2026). Se implementa en la fase final ([DESPLIEGUE §8](DESPLIEGUE.md)).
+- **Contexto:**
+  - Con [ADR-030](#adr-030) el MVP se despliega en k3d con una imagen por servicio. La CI de hoy (`check`) pasa lint, tipos, tests y build sin Docker, con los `services:` de GitHub Actions; no comprueba ni las imágenes ni el despliegue.
+  - La condición de «hecho» de la fase final es que `pnpm e2e` pase contra k3d, y la API no se publica fuera del clúster ([ADR-021](#adr-021)).
+- **Decisión:**
+  - **Job `images`, en cada PR y en `master`:** construye todas las imágenes (servicios y apps Next) sin publicarlas, con caché de GitHub Actions.
+  - **Job `e2e-k3d`, en `push` a `master` y a mano (`workflow_dispatch`):** crea un clúster k3d en el runner con `pnpm k8s:up`, pasa `pnpm k8s:e2e` y, si falla, guarda estado del clúster, logs de los pods y trazas de Playwright como artefactos.
+  - **Gateway en las pruebas:** sigue sin publicarse; `pnpm k8s:e2e` abre `kubectl port-forward` a `127.0.0.1:4000` mientras dura la prueba. No cambia ADR-021 ni ADR-030.
+  - `security-sast` y `check` no cambian.
+- **Alternativas descartadas:**
+  - **Publicar las imágenes en GHCR y escanearlas (Trivy):** no hay a dónde desplegar fuera del runner hasta [D-07](#d-07); queda como recomendación (MIGRACION §9).
+  - **Solo construir imágenes, sin e2e en k3d en la CI:** no comprobaría el criterio de «hecho» de forma repetible.
+  - **e2e en k3d en cada PR:** más lento; se reconsidera con el tiempo medido.
+  - **Publicar el gateway en `127.0.0.1` en el overlay local:** obligaría a matizar ADR-021 y ADR-030 solo para las pruebas.
+  - **Pruebas de sistema solo contra `pnpm dev`:** cambiaría el criterio de «hecho».
+- **Consecuencias:**
+  - Un Dockerfile roto se ve en el PR; un fallo de despliegue o de manifiestos, en `master`.
+  - `e2e/` aprende un segundo destino (`E2E_TARGET=k3d`): `port-forward` en lugar de `pnpm dev` y `pnpm k8s:seed` en lugar de `pnpm db:seed`.
 
 ---
 
