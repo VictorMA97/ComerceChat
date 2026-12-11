@@ -37,17 +37,55 @@ export const baseEnvSchema = z.object({
   INTERNAL_PROXY_SECRET: secret,
   /** Secreto de las llamadas entre servicios (`/v1/internal/*`, MIGRACION §3.3). Distinto del anterior. */
   INTERNAL_SERVICE_SECRET: secret,
-  /** identity (MS F5): validación de sesiones (`/v1/internal/sessions/*`) y usuarios del comercio. */
-  IDENTITY_INTERNAL_URL: z.string().url().default('http://localhost:4101'),
-  /** merchant-venues (MS F5): comercios, locales, mesas y QR estáticos (`/v1/internal/venues/*`). */
-  VENUES_INTERNAL_URL: z.string().url().default('http://localhost:4102'),
-  /** table-payments (MS F6): reclamar pagos, cupones y QR de cobro (`/v1/internal/payments/*`, `coupons`). */
-  PAYMENTS_INTERNAL_URL: z.string().url().default('http://localhost:4103'),
-  /** loyalty (MS F6): puntos del justificante (`/v1/internal/loyalty/*`). */
-  LOYALTY_INTERNAL_URL: z.string().url().default('http://localhost:4104'),
 });
 
 export type Env = z.infer<typeof baseEnvSchema>;
+
+/** Dirección de cada servicio para `/v1/internal/*` (MIGRACION §3.3) y su valor fuera de producción. */
+const INTERNAL_URL_DEFAULTS = {
+  /** identity: validación de sesiones (`/v1/internal/sessions/*`) y usuarios del comercio. */
+  IDENTITY_INTERNAL_URL: 'http://localhost:4101',
+  /** merchant-venues: comercios, locales, mesas y QR estáticos (`/v1/internal/venues/*`). */
+  VENUES_INTERNAL_URL: 'http://localhost:4102',
+  /** table-payments: reclamar pagos, cupones y QR de cobro (`/v1/internal/payments/*`, `coupons`). */
+  PAYMENTS_INTERNAL_URL: 'http://localhost:4103',
+  /** loyalty: puntos del justificante (`/v1/internal/loyalty/*`). */
+  LOYALTY_INTERNAL_URL: 'http://localhost:4104',
+} as const;
+
+export type InternalUrlName = keyof typeof INTERNAL_URL_DEFAULTS;
+
+/**
+ * Campos de configuración con las direcciones de los servicios a los que llama uno: cada servicio
+ * declara solo las que usa (`baseEnvSchema.extend({ ...internalUrls(INTERNAL_URLS), … })`), para que su
+ * configuración diga de quién depende. Fuera de producción valen localhost; en producción son
+ * obligatorias (`missingInternalUrls`).
+ */
+export function internalUrls<const N extends InternalUrlName>(
+  names: readonly N[],
+): { [K in N]: z.ZodDefault<z.ZodString> } {
+  return Object.fromEntries(
+    names.map((n) => [n, z.string().url().default(INTERNAL_URL_DEFAULTS[n])]),
+  ) as { [K in N]: z.ZodDefault<z.ZodString> };
+}
+
+/**
+ * Regla de producción: las direcciones internas que no vienen en el entorno. Se comprueba sobre el
+ * entorno sin validar (`source`), porque tras validarlo ya tienen el valor de localhost, que en
+ * producción apuntaría al propio contenedor. Devuelve un mensaje, o ninguno si están todas.
+ */
+export function missingInternalUrls(
+  names: readonly InternalUrlName[],
+  source: Readonly<Record<string, string | undefined>>,
+): string[] {
+  const missing = names.filter((n) => !source[n]?.trim());
+  return missing.length === 0
+    ? []
+    : [
+        `Faltan las direcciones de otros servicios: ${missing.join(', ')}. En producción son ` +
+          'obligatorias (fuera de producción valen localhost)',
+      ];
+}
 
 /** Reglas de producción comunes a todos los servicios. Un mensaje por cada una que se incumple. */
 export function baseProductionViolations(
