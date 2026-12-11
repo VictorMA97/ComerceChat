@@ -43,7 +43,7 @@ services:
   # (API_BASE_URL=http://localhost:4000). Hasta separar los servicios, todos son apps/api en el
   # puerto 4100 del host. Tabla de rutas en deploy/gateway/default.conf.template.
   gateway:
-    image: nginx:1.28-alpine
+    image: nginx:1.29-alpine
     ports:
       - '127.0.0.1:4000:4000'
     environment:
