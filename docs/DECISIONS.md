@@ -229,7 +229,7 @@
   - El MVP depende de decisiones externas lentas: contrato con el PSP (D-01), API del software de caja (D-02) y opinión legal.
   - Mientras tanto conviene tener una demo funcional de extremo a extremo y validar pronto las partes técnicas de más riesgo (dividir la cuenta en paralelo, idempotencia, canje atómico, tiempo real).
 - **Decisión:**
-  - Construir en 3–4 semanas una PoC que funciona entera en local (docker compose + `pnpm dev`), con el alcance de [SPEC §3.3](SPEC.md#poc).
+  - Construir en 3–4 semanas una PoC que funciona entera en local (docker compose + `pnpm dev`; desde el 13-nov-2026, sin Docker: `pnpm poc:infra`), con el alcance de [SPEC §3.3](SPEC.md#poc).
   - Usar el mismo monorepo, stack y módulos que el MVP ([ARCHITECTURE §16](ARCHITECTURE.md#poc-local)), para que el código evolucione hacia el MVP.
 - **Alternativas descartadas:**
   - Prototipo desechable (no-code o un único Next.js con todo dentro): más rápido, pero no valida la arquitectura y obliga a reescribir.
@@ -444,7 +444,7 @@
     - Reintentos: el mensaje fallido se aplaza `backoffMs · 2^(n−1)` cambiando su visibilidad. Al agotar los intentos del trabajo se copia a la DLQ con el motivo y se borra.
     - La redrive policy de la cola (25 recepciones) es la red de seguridad si el proceso muere antes de moverlo.
     - Long polling (`SQS_WAIT_SECONDS`, 20 s por defecto). Los consumidores se cortan con `AbortController` al apagar.
-  - **Local:** ElasticMQ (servicio `sqs` de docker compose, también en CI) y `SQS_CREATE_QUEUES=on` para crear colas y DLQ al arrancar.
+  - **Local:** ElasticMQ (con Java, arrancado por `pnpm poc:infra start`; en CI, un `service` de GitHub Actions) y `SQS_CREATE_QUEUES=on` para crear colas y DLQ al arrancar.
   - **Producción:** se exige `QUEUE_DRIVER=sqs`, y `SQS_CREATE_QUEUES=on` está prohibido: las colas las crea Terraform. Ver `productionViolations` en `config/env.ts`. *(Con [ADR-030](#adr-030), quién crea las colas en un entorno de producción queda pendiente de [D-07](#d-07).)*
 - **Alternativas descartadas:**
   - **LocalStack:** más pesado, y su imagen gratuita ha cambiado de condiciones. ElasticMQ solo hace SQS y es suficiente.
@@ -468,7 +468,7 @@
     - se redacta la query de las URL (el token de estado del pago va en `?t=`);
     - Postgres sin parámetros (`enhancedDatabaseReporting: false`);
     - Redis solo con el nombre del comando, porque sus argumentos incluyen claves con hashes y valores como el secreto TOTP pendiente cifrado.
-  - **Local:** Jaeger opcional (`docker compose --profile observability up -d`, http://localhost:16686).
+  - **Local:** Jaeger opcional (`pnpm poc:infra start --observability`, http://localhost:16686).
 - **Verificado:** un cobro completo genera 7 trazas (3 peticiones, 3 trabajos de cola y la tarea de mantenimiento), sin trazas sueltas y sin el token en ningún atributo.
 - **Pendiente:**
   - **Sentry:** requiere cuenta; se conectará al mismo SDK.
@@ -532,13 +532,13 @@
 <a id="adr-030"></a>
 ## ADR-030: despliegue del MVP en Kubernetes local (k3d) con nginx como gateway
 
-- **Estado:** Aceptada (12-nov-2026). Sustituye a [ADR-011](#adr-011).
+- **Estado:** Aceptada (12-nov-2026). Sustituye a [ADR-011](#adr-011). *Revisada el 13-nov-2026: la decisión se mantiene, pero la dockerización y el despliegue en k3d pasan a ser la última fase del proyecto, después del hito MS ([MIGRACION, fase final](MIGRACION.md#fase-final)). Hasta entonces no hay Docker: la infraestructura local la arranca `pnpm poc:infra` y el gateway nginx se usa desde F2 con esa misma configuración.*
 - **Contexto:**
   - Con [ADR-029](#adr-029) hay varios servicios que desplegar y el objetivo es experimentar con DevOps sobre Kubernetes.
   - ADR-011 fijaba AWS eu-south-2, Terraform y ECS Fargate sin Kubernetes, y Cloudflare como CDN/WAF. Ninguna de esas piezas tiene cuenta todavía [HECHO] (ROADMAP M0).
 - **Decisión:**
-  - **El MVP se despliega en Kubernetes local con k3d.** Además se mantienen `pnpm dev` y docker compose para el desarrollo.
-  - **Gateway:** nginx con configuración declarativa (`deploy/gateway/nginx.conf`), el mismo fichero en docker compose y en Kubernetes. Enruta `/v1` por ruta concreta, no expone `/internal/*`, desactiva el buffer en las rutas SSE y deja pasar intactos el cuerpo de los webhooks (ADR-015) y las cabeceras de IP de los BFF (ADR-021).
+  - **El MVP se despliega en Kubernetes local con k3d.** Además se mantiene `pnpm dev` (con `pnpm poc:infra`) para el desarrollo.
+  - **Gateway:** nginx con configuración declarativa (`deploy/gateway/default.conf.template`), la misma plantilla en local y en Kubernetes. Enruta `/v1` por ruta concreta, no expone `/internal/*`, desactiva el buffer en las rutas SSE y deja pasar intactos el cuerpo de los webhooks (ADR-015) y las cabeceras de IP de los BFF (ADR-021).
   - **Clúster k3d:**
     - registro de imágenes propio de k3d;
     - Traefik desactivado;
@@ -561,7 +561,7 @@
 
 ## Decisiones abiertas
 
-> **Impacto en la PoC:** D-01, D-02, D-04 y D-05 **no bloquean** la PoC (se simulan). D-03 se resuelve en M0; la PoC usa autenticación local. D-06 está cerrada (ADR-019). D-07 no bloquea la migración a microservicios, que se despliega en k3d (ADR-030).
+> **Impacto en la PoC:** D-01, D-02, D-04 y D-05 **no bloquean** la PoC (se simulan). D-03 se resuelve en M0; la PoC usa autenticación local. D-06 está cerrada (ADR-019). D-07 no bloquea la migración a microservicios, cuyo despliegue en k3d es la fase final del proyecto (ADR-030).
 
 <a id="d-01"></a>
 ### D-01: qué PSP usar en el MVP

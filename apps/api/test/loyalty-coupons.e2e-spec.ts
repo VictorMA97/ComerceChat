@@ -1,6 +1,7 @@
 // P4: registro tras el pago, puntos, recompensas, cupones y analítica (ROADMAP §2, P4;
 // SPEC §3.3 criterios 3 y 4).
 import 'reflect-metadata';
+import * as pos from '@comercechat/fake-pos/schema';
 import { configureApi } from '../src/configure-api.js';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -12,11 +13,9 @@ import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import {
-  FAKE_PSP_SIGNATURE_HEADER,
-  signFakePspPayload,
-} from '../src/fake-psp/fake-psp-signature.js';
-import { FakePspService } from '../src/fake-psp/fake-psp.service.js';
+import { FAKE_PSP_SIGNATURE_HEADER, signFakePspPayload } from '@comercechat/contracts';
+import { fakePspSessions } from '@comercechat/fake-psp';
+import { analytics, apiPort, fakePsp, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
 import { OTP_SENDER } from '../src/identity/users/otp-sender.js';
 import { merchantLogin, testMfaColumns } from './merchant-session.js';
@@ -48,6 +47,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
   const codes = new Map<string, string>();
   const phone = `+34699${rnd()}`;
   const http = () => request(app.getHttpServer());
+  let simulators: { close: () => Promise<void> } | undefined;
 
   async function tableWithBill(label: string, items: [string, number, number][]) {
     const qrService = app.get(QrService);
@@ -58,10 +58,10 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
         .returning();
       const code = (await qrService.issueTableQr(tx, { locationId, tableId: t!.id })).shortCode;
       const [bill] = await tx
-        .insert(s.fakePosBills)
+        .insert(pos.fakePosBills)
         .values({ locationId, externalTableId: label })
         .returning();
-      await tx.insert(s.fakePosBillItems).values(
+      await tx.insert(pos.fakePosBillItems).values(
         items.map(([name, qty, unitPriceCents]) => ({
           billId: bill!.id,
           name,
@@ -79,7 +79,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     return r.send(body);
   };
   const complete = (checkoutUrl: string) =>
-    http()
+    fakePsp()
       .post(`/v1/fake-psp/sessions/${checkoutUrl.split('/').pop()}/complete`)
       .send({ outcome: 'succeed' });
   const receipt = (id: string, t: string) =>
@@ -90,6 +90,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     http()[method](path).set('authorization', `Bearer ${userToken}`);
 
   beforeAll(async () => {
+    simulators = await startServices();
     const env = loadEnv();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(OTP_SENDER)
@@ -97,12 +98,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
       .compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureApi(app, env);
-    await app.listen(0);
-    app
-      .get(FakePspService)
-      .setWebhookTarget(
-        `${(await app.getUrl()).replace('[::1]', 'localhost')}/v1/webhooks/psp/fake`,
-      );
+    await app.listen(apiPort());
     db = app.get<Database>(DB);
 
     const [m] = await db
@@ -125,7 +121,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
       })
       .returning();
     locationId = loc!.id;
-    await db.insert(s.fakePosLocations).values({ locationId, healthy: true });
+    await db.insert(pos.fakePosLocations).values({ locationId, healthy: true });
     const [program] = await db
       .insert(s.loyaltyPrograms)
       .values({ merchantId: m!.id, earnRule: { pointsPerEuro: 1 }, holdHours: 0 })
@@ -157,6 +153,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
   });
 
   afterAll(async () => {
+    await simulators?.close();
     await app?.close();
   });
 
@@ -250,9 +247,10 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     // Cubre 25 €, el cupón paga 5 €, el comensal 20 € + 10 % de propina sobre lo que paga.
     expect(session.body).toMatchObject({ amountCents: 2_500, discountCents: 500, tipCents: 200 });
 
-    const fakeSession = await db.query.fakePspSessions.findFirst({
-      where: eq(s.fakePspSessions.paymentId, session.body.paymentId),
-    });
+    const [fakeSession] = await db
+      .select()
+      .from(fakePspSessions)
+      .where(eq(fakePspSessions.paymentId, session.body.paymentId));
     expect(fakeSession!.amountCents).toBe(2_200);
     const body = JSON.stringify({
       id: `evt_l2_${suffix}`,
@@ -280,7 +278,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     expect(responses.every((r) => r.status === 200)).toBe(true);
 
     await until(
-      () => db.select().from(s.fakePosBills).where(eq(s.fakePosBills.id, t.billId)),
+      () => db.select().from(pos.fakePosBills).where(eq(pos.fakePosBills.id, t.billId)),
       ([b]) => b?.status === 'CLOSED',
     );
     await until(
@@ -299,8 +297,8 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     expect(entries).toMatchObject([{ type: 'EARN', points: 20 }]);
     const [posPayment] = await db
       .select()
-      .from(s.fakePosPayments)
-      .where(eq(s.fakePosPayments.billId, t.billId));
+      .from(pos.fakePosPayments)
+      .where(eq(pos.fakePosPayments.billId, t.billId));
     expect(posPayment).toMatchObject({ amountCents: 2_500, discountCents: 500, tipCents: 200 });
     const r = await receipt(session.body.paymentId, session.body.statusToken);
     expect(r).toMatchObject({
@@ -416,7 +414,7 @@ describe('P4: usuarios, puntos, cupones y analítica (E2E)', () => {
     // La analítica y los contadores de la promoción se alimentan por eventos (ADR-029).
     const a = await until(
       () =>
-        http()
+        analytics()
           .get('/v1/merchant/analytics?period=today')
           .set('authorization', `Bearer ${merchantToken}`),
       (r) => r.body.current?.payments === 3 && r.body.current?.identifiedCustomers === 1,

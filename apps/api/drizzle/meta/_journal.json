@@ -15,6 +15,34 @@
       "when": 1794516404079,
       "tag": "0001_outbox_trace_context",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794560929602,
+      "tag": "0002_fake_psp_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794561274750,
+      "tag": "0003_fake_pos_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796991180738,
+      "tag": "0004_audit_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796991411115,
+      "tag": "0005_analytics_service",
+      "breakpoints": true
     }
   ]
 }

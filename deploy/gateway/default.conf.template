@@ -3,16 +3,16 @@
 # que se enruta por ruta concreta, nunca por prefijo de módulo. Lo que no está aquí devuelve 404: las
 # rutas /internal/* entre servicios no pasan por el gateway.
 #
-# Las URL de los servicios llegan por variables de entorno (la imagen oficial de nginx sustituye
-# ${VARIABLE} en las plantillas de /etc/nginx/templates al arrancar). Hasta separar los servicios
-# (F3–F6), todas apuntan a apps/api.
+# Las URL de los servicios y la dirección de escucha son variables (${VARIABLE}). En local las
+# sustituye `pnpm poc:infra start`, que arranca nginx sin Docker; en la fase final (Kubernetes) lo
+# hará la imagen oficial de nginx. Hasta separar los servicios (F4–F6), casi todas apuntan a apps/api.
 #
 # La petición pasa tal cual: la IP del comensal viaja en x-cc-client-ip con el secreto de los BFF
 # (ADR-021), traceparent continúa la traza (ADR-027) y el cuerpo de los webhooks llega intacto para
 # verificar su firma (ADR-015). Cada respuesta lleva X-CC-Upstream con el servicio que la atendió.
 
 server {
-  listen 4000;
+  listen ${GATEWAY_LISTEN};
   server_name _;
 
   client_max_body_size 1m;

@@ -1,6 +1,7 @@
 // P3: dividir la cuenta con varios pagadores a la vez, webhooks en modo caos, tiempo real,
 // QR de cobro de la caja y vista de sala (ROADMAP §2, P3; SPEC §3.3 criterios 2, 3 y 5).
 import 'reflect-metadata';
+import * as posDb from '@comercechat/fake-pos/schema';
 import { configureApi } from '../src/configure-api.js';
 process.env.FAKE_PSP_CHAOS = 'on';
 
@@ -15,11 +16,43 @@ import { hashPassword } from '../src/identity/auth/passwords.js';
 import { loadEnv } from '../src/config/env.js';
 import { DB, type Database } from '../src/db/client.js';
 import * as s from '../src/db/schema/index.js';
-import { FakePspService } from '../src/fake-psp/fake-psp.service.js';
+import { apiPort, fakePos, fakePsp, realtimeUrl, startServices } from './simulators.js';
 import { QrService } from '../src/merchant-venues/qr/qr.service.js';
-import { RealtimeService } from '../src/realtime/realtime.service.js';
 
 const suffix = Date.now().toString(36);
+
+/**
+ * Abre un flujo SSE del servicio realtime (como el BFF de la web QR) y acumula sus avisos, sin los
+ * latidos. Resuelve cuando llega `ready`: a partir de ahí no se pierde ningún aviso.
+ */
+async function openSse(url: string) {
+  const controller = new AbortController();
+  const res = await fetch(url, { signal: controller.signal });
+  const events: RealtimeEvent[] = [];
+  let ready!: () => void;
+  const isReady = new Promise<void>((r) => (ready = r));
+  void (async () => {
+    const decoder = new TextDecoder();
+    let buf = '';
+    try {
+      for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+        buf += decoder.decode(chunk, { stream: true });
+        for (let i = buf.indexOf('\n\n'); i >= 0; i = buf.indexOf('\n\n')) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          const type = /^event: (.*)$/m.exec(block)?.[1];
+          const data = /^data: ?(.*)$/m.exec(block)?.[1] ?? '';
+          if (type === 'ready') ready();
+          else if (type !== 'ping' && data) events.push(JSON.parse(data) as RealtimeEvent);
+        }
+      }
+    } catch {
+      // Se corta al cerrar.
+    }
+  })();
+  if (res.ok) await isReady;
+  return { res, events, close: () => controller.abort() };
+}
 
 const until = async <T>(
   fn: () => Promise<T>,
@@ -42,6 +75,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
   let locationId: string;
   let token: string;
   const http = () => request(app.getHttpServer());
+  let simulators: { close: () => Promise<void> } | undefined;
 
   async function tableWithBill(label: string, items: [string, number, number][]) {
     const qrService = app.get(QrService);
@@ -52,10 +86,10 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
         .returning();
       const code = (await qrService.issueTableQr(tx, { locationId, tableId: t!.id })).shortCode;
       const [bill] = await tx
-        .insert(s.fakePosBills)
+        .insert(posDb.fakePosBills)
         .values({ locationId, externalTableId: label })
         .returning();
-      await tx.insert(s.fakePosBillItems).values(
+      await tx.insert(posDb.fakePosBillItems).values(
         items.map(([name, qty, unitPriceCents]) => ({
           billId: bill!.id,
           name,
@@ -71,7 +105,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     http().post('/v1/payment-sessions').set('Idempotency-Key', key).send(body);
   const sessionIdOf = (checkoutUrl: string) => checkoutUrl.split('/').pop()!;
   const complete = (checkoutUrl: string, outcome = 'succeed') =>
-    http()
+    fakePsp()
       .post(`/v1/fake-psp/sessions/${sessionIdOf(checkoutUrl)}/complete`)
       .send({ outcome });
   const bill = (code: string) =>
@@ -80,17 +114,14 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
       .then((r) => r.body);
 
   beforeAll(async () => {
+    simulators = await startServices();
     const env = loadEnv();
-    expect(env.FAKE_PSP_CHAOS).toBe('on');
+    // El modo caos lo lee el PSP simulado, que se levanta en este proceso (simulators.ts).
+    expect(process.env.FAKE_PSP_CHAOS).toBe('on');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
     configureApi(app, env);
-    await app.listen(0);
-    app
-      .get(FakePspService)
-      .setWebhookTarget(
-        `${(await app.getUrl()).replace('[::1]', 'localhost')}/v1/webhooks/psp/fake`,
-      );
+    await app.listen(apiPort());
     db = app.get<Database>(DB);
 
     const [m] = await db
@@ -113,7 +144,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
       })
       .returning();
     locationId = loc!.id;
-    await db.insert(s.fakePosLocations).values({ locationId, healthy: true });
+    await db.insert(posDb.fakePosLocations).values({ locationId, healthy: true });
     await db.insert(s.merchantUsers).values({
       merchantId: m!.id,
       email: `split-${suffix}@e2e.test`,
@@ -128,6 +159,7 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
   });
 
   afterAll(async () => {
+    await simulators?.close();
     await app?.close();
   });
 
@@ -182,13 +214,13 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     // Pagan los 4 a la vez; los webhooks llegan retrasados, duplicados y desordenados (modo caos).
     await Promise.all([...ok, retry].map((r) => complete(r.body.checkoutUrl)));
     await until(
-      () => db.select().from(s.fakePosBills).where(eq(s.fakePosBills.id, t.billId)),
+      () => db.select().from(posDb.fakePosBills).where(eq(posDb.fakePosBills.id, t.billId)),
       ([row]) => row?.status === 'CLOSED',
     );
     const posPayments = await db
       .select()
-      .from(s.fakePosPayments)
-      .where(eq(s.fakePosPayments.billId, t.billId));
+      .from(posDb.fakePosPayments)
+      .where(eq(posDb.fakePosPayments.billId, t.billId));
     expect(posPayments).toHaveLength(4);
     expect(posPayments.reduce((sum, p) => sum + p.amountCents, 0)).toBe(2_650);
     const ids = [...ok, retry].map((r) => r.body.paymentId as string);
@@ -294,13 +326,9 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
 
   it('avisa en tiempo real a la mesa cuando cambia la cuenta (SSE)', async () => {
     const t = await tableWithBill('S5', [['Café', 2, 180]]);
-    const realtime = app.get(RealtimeService);
-    const received: RealtimeEvent[] = [];
-    const sub = realtime
-      .stream((e) => e.tableId === t.tableId)
-      .subscribe((m) => {
-        if (m.type !== 'ping') received.push(m.data as RealtimeEvent);
-      });
+    // Por el servicio realtime (MS F4), como lo abre el BFF de la web QR a través del gateway.
+    const sse = await openSse(`${realtimeUrl()}/v1/qr/${t.code}/events`);
+    expect(sse.res.headers.get('content-type')).toContain('text/event-stream');
     const session = await pay(
       { qrCode: t.code, split: { mode: 'FULL' }, tip: { kind: 'amount', cents: 0 } },
       `rt-${suffix}`,
@@ -308,26 +336,23 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     const t0 = Date.now();
     await complete(session.body.checkoutUrl);
     await until(
-      async () => received.map((e) => e.reason),
+      async () => sse.events.map((e) => e.reason),
       (r) => r.includes('bill.closed'),
       20_000,
     );
-    sub.unsubscribe();
-    expect(received.map((e) => e.reason)).toEqual(
+    sse.close();
+    // Solo llegan avisos de esta mesa o de todo su local.
+    expect(sse.events.every((e) => e.tableId === t.tableId || !e.tableId)).toBe(true);
+    expect(sse.events.map((e) => e.reason)).toEqual(
       expect.arrayContaining(['payment.started', 'payment.captured', 'bill.closed']),
     );
     // En modo caos el webhook puede tardar hasta 10 s: el criterio 5 (< 3 s) se mide sin caos en el navegador.
     expect(Date.now() - t0).toBeLessThan(15_000);
 
-    // El endpoint SSE responde con text/event-stream.
-    const res = await fetch(
-      `${(await app.getUrl()).replace('[::1]', 'localhost')}/v1/qr/${t.code}/events`,
-      {
-        signal: AbortSignal.timeout(1_000),
-      },
-    ).catch(() => null);
-    expect(res?.headers.get('content-type')).toContain('text/event-stream');
-    await res?.body?.cancel().catch(() => undefined);
+    // Un QR que no existe da el mismo error que en merchant-venues, en problem+json.
+    const invalid = await fetch(`${realtimeUrl()}/v1/qr/no-existe/events`);
+    expect(invalid.status).toBe(404);
+    expect(((await invalid.json()) as { code: string }).code).toBe('QR_INVALID');
   }, 30_000);
 
   it('vista de sala: estado de las mesas y propinas del día', async () => {
@@ -361,7 +386,9 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     });
 
     // El simulador de caja muestra el QR en la tarjeta de la mesa.
-    const pos = await http().get('/v1/merchant/fake-pos').set('authorization', `Bearer ${token}`);
+    const pos = await fakePos()
+      .get('/v1/merchant/fake-pos')
+      .set('authorization', `Bearer ${token}`);
     const posTable = pos.body[0].tables.find((x: { tableLabel: string }) => x.tableLabel === 'S6');
     expect(posTable.paymentQr).toMatchObject({ id: created.body.id, status: 'ACTIVE' });
 
@@ -400,13 +427,13 @@ describe('P3: dividir la cuenta, tiempo real y QR de cobro de la caja (E2E)', ()
     expect(view.payment.status).toBe('CAPTURED');
     // El pago se registra en la cuenta de la mesa y la cierra.
     await until(
-      () => db.select().from(s.fakePosBills).where(eq(s.fakePosBills.id, t.billId)),
+      () => db.select().from(posDb.fakePosBills).where(eq(posDb.fakePosBills.id, t.billId)),
       ([row]) => row?.status === 'CLOSED',
     );
     const posPayments = await db
       .select()
-      .from(s.fakePosPayments)
-      .where(eq(s.fakePosPayments.billId, t.billId));
+      .from(posDb.fakePosPayments)
+      .where(eq(posDb.fakePosPayments.billId, t.billId));
     expect(posPayments).toMatchObject([{ amountCents: 1_250, tipCents: 125 }]);
     expect((await http().get(`/v1/qr/dynamic/${dynamicToken}`)).body.code).toBe('QR_INVALID');
 

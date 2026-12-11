@@ -1,6 +1,6 @@
 # MIGRACIÓN: del monolito modular a microservicios
 
-> **Estado:** v0.5 (13-nov-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0, F1 y F2 hechas** (F2 en la rama `ms/f2-paquetes-gateway`); la siguiente fase es F3.
+> **Estado:** v0.6 (13-nov-2026). Aprobado; decisiones en [ADR-029](DECISIONS.md#adr-029) y [ADR-030](DECISIONS.md#adr-030). **F0 a F3 hechas** (F2 en `ms/f2-paquetes-gateway` y F3 en `ms/f3-simuladores`, que sale de F2); la siguiente fase es F4.
 > **Documentos relacionados:** [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md) · [ROADMAP.md](ROADMAP.md) · [STRIDE.md](STRIDE.md)
 >
 > Las afirmaciones sobre el código actual llevan `[HECHO]` (comprobadas en el repositorio a fecha de este documento). Las estimaciones y elecciones de diseño de este plan, `[HIPÓTESIS]`.
@@ -15,12 +15,12 @@ Decisiones tomadas con el propietario del proyecto (12-nov-2026):
 
 | # | Decisión |
 |---|---|
-| 1 | Motivo: portfolio y base para experimentos DevOps. **Este plan no incluye trabajo DevOps** (CI/CD, Terraform, Helm, GitOps, malla de servicios…): solo lo mínimo para desplegar, y el resto como recomendaciones ([§9](#recomendaciones-devops)) |
+| 1 | Motivo: portfolio y base para experimentos DevOps. **Este plan no incluye trabajo DevOps** (CI/CD, Terraform, GitOps, malla de servicios…): solo lo mínimo para desplegar, y el resto como recomendaciones ([§9](#recomendaciones-devops)) |
 | 2 | Se mantiene el **monorepo** pnpm + Turborepo, con servicios que se construyen y despliegan por separado |
 | 3 | **`table-payments`** es un único servicio con transacción ACID: pago, cuenta de la mesa, reparto, QR dinámico y ciclo de vida del cupón. No hay sagas en el camino del dinero |
 | 4 | **Un clúster PostgreSQL**: una base de datos, un esquema y un rol por servicio |
 | 5 | Comunicación síncrona **REST/JSON** (como hoy) y asíncrona con eventos por cola (outbox) |
-| 6 | Objetivo de despliegue: **Kubernetes local con k3d** (además de `pnpm dev` y docker compose) |
+| 6 | Objetivo de despliegue: **Kubernetes local con k3d** (además de `pnpm dev`). *Revisado el 13-nov-2026: la dockerización y el paso a k3d son la última fase del proyecto, fuera de este hito ([fase final](#fase-final)); mientras tanto no hay Docker y la infraestructura local la arranca `pnpm poc:infra`* |
 | 7 | Se hace **antes de M1** y el trabajo funcional se para mientras dura |
 | 8 | Primero se aprueba el plan y después se ejecuta |
 | 9 | El **gateway es nginx** (configuración declarativa, sin código propio) |
@@ -80,7 +80,7 @@ Decisiones tomadas con el propietario del proyecto (12-nov-2026):
                                                        ├─► fake-psp          (esquema fake_psp)   ← simulador
                                                        └─► fake-pos          (esquema fake_pos)   ← simulador
 
- Entre servicios: REST /internal/* (no enrutado por el gateway) · eventos: outbox de cada servicio → cola por consumidor
+ Entre servicios: REST /v1/internal/* (no enrutado por el gateway; InternalAuthGuard) · eventos: outbox de cada servicio → cola por consumidor
  Compartido: PostgreSQL 16 + PostGIS (un clúster, un esquema y un rol por servicio) · Redis (prefijo por servicio) · SQS/BullMQ
 ```
 
@@ -122,7 +122,7 @@ Estructura del monorepo resultante:
 apps/        web-qr · merchant-panel                (sin cambios de comportamiento)
 services/    identity · merchant-venues · table-payments · loyalty · realtime · audit · analytics · fake-psp · fake-pos
 packages/    shared-types · api-client · service-kit · auth-client · contracts · pos-connectors
-deploy/      docker/ (Dockerfile común)  ·  gateway/ (nginx.conf)  ·  k8s/ (base + overlay local)  ·  k3d/ (configuración del clúster)
+deploy/      gateway/ (plantilla de nginx)  ·  en la fase final: docker/ (Dockerfile común) · k8s/ (base + overlay local) · k3d/ (clúster)
 e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
 ```
 
@@ -176,9 +176,13 @@ e2e/         Playwright (sin cambios) + pruebas de sistema contra el gateway
 
 ### 3.5 Despliegue mínimo (lo único de DevOps que entra)
 
-- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. **En F2** solo existe `apps/api`, en `:4100`.
-- `docker compose`: la infraestructura actual (Postgres, Redis, ElasticMQ, Mailpit, Jaeger opcional) más el servicio `gateway` (nginx) en `127.0.0.1:4000`, que enruta a los servicios del host por `host.docker.internal`. `API_BASE_URL` y los BFF no cambian.
-- **Configuración de nginx:** un solo `nginx.conf` con los destinos como variables, para servir igual en docker compose y en Kubernetes. En las rutas SSE (`qr/:code/events`, `merchant/events`): `proxy_buffering off` y un `proxy_read_timeout` largo. En los webhooks, el cuerpo pasa intacto, porque la firma se verifica sobre el cuerpo en bruto (ADR-015).
+**Durante el hito MS** (sin Docker):
+- `pnpm dev`: todos los servicios con Turborepo, en `:4101`–`:4109`. Hoy (F4) existen `apps/api` en `:4100`, `realtime` en `:4105`, `audit` en `:4106`, `analytics` en `:4107`, `fake-psp` en `:4108` y `fake-pos` en `:4109`. Quedan `:4101`–`:4104` para identity, merchant-venues, table-payments y loyalty.
+- `pnpm poc:infra install|start|stop|status` (`scripts/poc-infra.mjs`): Postgres + PostGIS, Redis, ElasticMQ (Java), Mailpit y, con `--observability`, Jaeger, como procesos del usuario con los datos en `.data/` y las herramientas descargadas en `.tools/`. En Debian, Ubuntu o WSL instala lo que falte con apt y deja parados los servicios del sistema. También arranca el gateway (nginx) en `127.0.0.1:4000`, que enruta a los servicios del host. `API_BASE_URL` y los BFF no cambian.
+- La CI sigue con los `services:` de GitHub Actions (Postgres 16, Redis 7, ElasticMQ).
+- **Configuración de nginx:** una sola plantilla (`deploy/gateway/default.conf.template`) con los destinos como variables, para servir igual en local y en Kubernetes. En las rutas SSE (`qr/:code/events`, `merchant/events`): `proxy_buffering off` y un `proxy_read_timeout` largo. En los webhooks, el cuerpo pasa intacto, porque la firma se verifica sobre el cuerpo en bruto (ADR-015).
+<a id="fase-final"></a>
+**Fase final del proyecto** (después del hito MS, [ADR-030](DECISIONS.md#adr-030)):
 - Una imagen por servicio, con un Dockerfile común multietapa (`turbo prune` + `pnpm deploy`).
 - **Clúster k3d** (`deploy/k3d/cluster.yaml`):
   - un servidor y un registro local de imágenes del propio k3d;
@@ -251,20 +255,43 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 
 **Resultado** (rama `ms/f2-paquetes-gateway`, un commit por sub-paso):
 - F2.1–F2.4: `packages/contracts`, `packages/pos-connectors`, `packages/service-kit` y `packages/auth-client`. Nest, Drizzle, pg y zod son peerDependencies: una sola copia en el proceso (comprobado).
-- F2.5: gateway nginx (`deploy/gateway/default.conf.template`, servicio `gateway` de docker compose en `:4000`); la API pasa a `:4100` y `pnpm poc:keys` migra los `.env.local` antiguos. Las 47 rutas de la API llegan al servicio dueño de su controlador (cabecera `X-CC-Upstream`); lo demás, 404 en problem+json.
+- F2.5: gateway nginx (`deploy/gateway/default.conf.template`, servicio `gateway` de docker compose en `:4000`; desde el 13-nov-2026, sin Docker: `pnpm poc:infra`); la API pasa a `:4100` y `pnpm poc:keys` migra los `.env.local` antiguos. Las 47 rutas de la API llegan al servicio dueño de su controlador (cabecera `X-CC-Upstream`); lo demás, 404 en problem+json.
 - Encontrado al comprobar la telemetría: con `TELEMETRY=on`, el hook ESM de OpenTelemetry descarta los nombres que llegan al índice del kit por dos `export *` y la API no arrancaba. Corregido y vigilado por un test.
 - Verde: lint, typecheck, 84 tests de la API y 17 del kit, `pnpm e2e` a través del gateway y trazas completas en Jaeger.
 
 **Plan original:**
 - Extraer `service-kit`, `auth-client`, `contracts` y `pos-connectors`.
-- Crear `deploy/gateway/nginx.conf` con la tabla de rutas y el servicio `gateway` en docker compose. Al principio todas las rutas apuntan a `apps/api`, que pasa a escuchar en otro puerto.
+- Crear `deploy/gateway/nginx.conf` con la tabla de rutas y el servicio `gateway` en docker compose (hoy, sin Docker, lo arranca `pnpm poc:infra`). Al principio todas las rutas apuntan a `apps/api`, que pasa a escuchar en otro puerto.
 - **Hecho cuando:** web-qr y panel funcionan a través del gateway y todo está en verde.
 
-### F3. Simuladores (1–2 días)
+### F3. Simuladores (1–2 días) · ✅ hecha el 13-nov-2026
+
+**Resultado** (rama `ms/f3-simuladores`):
+- F3.1: `services/fake-psp` (puerto 4108): app Nest propia con su configuración, su esquema `fake_psp` y sus migraciones, y la entrega de webhooks. La API le llama por `/v1/internal/psp/*` y le pasa en cada sesión la URL del webhook. `service-kit` gana `InternalAuthGuard` e `InternalHttpClient` (secreto `INTERNAL_SERVICE_SECRET`, timeout, `traceparent` y errores RFC 9457).
+- F3.2: `services/fake-pos` (puerto 4109): la pantalla del TPV del panel y la interfaz de caja (`/v1/internal/pos/*`). La API usa `FakePosHttpConnector` (`pos-connectors`) y ofrece al simulador sus primeras rutas internas: sesiones del panel (identity), locales y mesas (merchant-venues) y QR de cobro (table-payments). `HttpMerchantSessionVerifier` en `auth-client`.
+- F3.3: la firma del webhook del PSP simulado pasa a `contracts` y el seed a `apps/api/scripts/seed.ts`, para que la API no dependa en ejecución de ningún servicio de `services/`. Sin eso, `pnpm dev` reiniciaba la API al arrancar (encontrado con el E2E).
+- Las rutas internas son `/v1/internal/*` (el prefijo global de Nest), no `/internal/*`. El gateway no las enruta.
+- Migraciones: cada simulador tiene las suyas, con su tabla de control en su esquema; las 0002 y 0003 de la API quitan esos esquemas de su línea base. `pnpm db:migrate` aplica primero las de la API y después las de `services/*`.
+- Tests de la API: cada fichero levanta en su proceso la API y los dos simuladores (puertos fijos por worker de Vitest) y siguen escribiendo directamente en las tablas de la caja. Esto adelanta parte de las pruebas de sistema de §5.
+- Verde: lint, typecheck, unitarios, 53 de integración (con el modo caos y la caja caída), `pnpm e2e` y trazas en Jaeger que unen API, caja y PSP en la misma traza.
+
+**Plan original:**
 - `fake-psp` y `fake-pos` como servicios; `FakePaymentProvider` y `FakePosConnector` pasan a ser clientes HTTP.
 - **Hecho cuando:** el modo caos (`FAKE_PSP_CHAOS=on`) y la caída simulada de la caja siguen pasando sus tests.
 
-### F4. Servicios periféricos (2–3 días)
+### F4. Servicios periféricos (2–3 días) · ✅ hecha el 11-dic-2026
+
+**Resultado** (rama `ms/f4-perifericos`, un commit por sub-paso):
+- F4.1: `services/audit` (puerto 4106): consume `AuditRecorded.v1` y sirve `/v1/merchant/audit`. Su esquema `audit` tiene su propio trigger de solo inserción (ADR-028); la función de `platform` queda solo para `identity.user_consents`. La API le da los emails de los actores por `POST /v1/internal/merchant-users/emails` (identity). `service-kit` gana `DomainEventsConsumer` (y `DomainEventsModule`): consume la cola de un contexto sin leer ningún outbox, para los servicios que solo reciben eventos; `OutboxRelayService.on` delega en él.
+- F4.2: `services/analytics` (puerto 4107): el modelo de lectura `payment_facts` con `PaymentCaptured.v1` y `PaymentUserAssigned.v1`, y `/v1/merchant/analytics`. El seed carga los pagos históricos con el esquema del servicio.
+- F4.3: `services/realtime` (puerto 4105): los SSE de la mesa y del panel desde el pub/sub de Redis, sin tablas (su `/v1/health` solo comprueba Redis). Resuelve el QR por `GET /v1/internal/venues/qr/:code`, con los mismos errores que la ruta pública, y los locales del comercio por la ruta interna de F3.
+- Migraciones: la API quita los esquemas `audit` (0004) y `analytics` (0005) de su línea base, y cada servicio los crea con las suyas. Las entradas locales anteriores del registro de actividad se pierden; `pnpm db:seed` recarga la analítica.
+- El gateway enruta las rutas de los tres a sus servicios (`pnpm poc:infra start` lo vuelve a generar).
+- Tests de la API: `startServices` (antes `startSimulators`) levanta también los tres servicios en el proceso. El aviso en tiempo real se comprueba con un SSE real contra `realtime`.
+- Como en F3, los servicios usan todavía la `DATABASE_URL` común: el rol de Postgres por servicio ([§3.4](#34-datos)) sigue pendiente.
+- Verde: lint (0 violaciones de dependencias), typecheck, unitarios, 53 de integración, `pnpm db:reset` desde una base vacía y `pnpm e2e` a través del gateway: sala «Pagada» en 0,9 s (criterio 5) y registro de actividad del comercio nuevo. En una de cuatro ejecuciones de la integración falló una vez «4 pagadores simultáneos por platos» por tiempo de espera de la caja; no se repitió [INCIERTO: si es carga del equipo o una carrera previa].
+
+**Plan original:**
 - `realtime`, `audit` y `analytics` (modelo de lectura a partir de `PaymentCaptured`).
 - **Hecho cuando:** la sala del panel se actualiza en < 3 s (criterio 5) y el registro de actividad muestra las entradas de todos los servicios.
 
@@ -279,12 +306,13 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 - Lo que queda de `apps/api` es `table-payments`: se renombra y se mueve a `services/`.
 - **Hecho cuando:** los tres criterios de concurrencia e idempotencia pasan contra el gateway y `apps/api` ya no existe.
 
-### F7. Kubernetes local con k3d (2–3 días)
-- Imágenes, clúster k3d, manifiestos Kustomize y overlay local ([§3.5](#35-despliegue-mínimo-lo-único-de-devops-que-entra)).
+### Fase final (fuera del hito MS): dockerización y Kubernetes local con k3d (2–3 días)
+Antes era la F7 de este hito. Desde el 13-nov-2026 es la última fase del proyecto: el hito MS termina con F6.
+- Imágenes, clúster k3d, manifiestos Kustomize y overlay local ([§3.5](#fase-final)).
 - `pnpm k8s:up`, `pnpm k8s:seed` y `pnpm k8s:down`.
 - **Hecho cuando:** `pnpm e2e` pasa contra el despliegue en k3d, y un comercio de pruebas se registra con doble factor y crea un local con mesas en k3d (la condición de «hecho» de M0, con k3d en lugar de staging en AWS).
 
-**Total orientativo:** 18–25 días de trabajo `[HIPÓTESIS]`.
+**Total orientativo:** 16–22 días de trabajo hasta F6, más 2–3 de la fase final `[HIPÓTESIS]`.
 
 ## 5. Estrategia de pruebas
 
@@ -319,12 +347,13 @@ Todo sigue en `apps/api` y desplegado como uno. Es la fase de más riesgo y la q
 1. **Kubernetes local:** k3d.
 2. **Gateway:** nginx.
 3. **ADR-011:** el MVP se despliega en Kubernetes local (k3d) en lugar de ECS Fargate. ADR-011 se sustituye entera (ADR-030); la nube, la región y el CDN/WAF quedan en D-07.
+4. **(13-nov-2026) Sin Docker hasta el final:** se quitan docker compose y toda la dockerización. La infraestructura local la instala y arranca `pnpm poc:infra` (ElasticMQ con Java, versiones de la distribución: PostgreSQL ≥ 16 y Redis ≥ 7 en local; 16 y 7 en CI). La dockerización y k3d pasan a ser la última fase del proyecto, después del hito MS; ADR-030 sigue aceptada. La CI no cambia.
 
 <a id="recomendaciones-devops"></a>
 ## 9. Recomendaciones para los experimentos DevOps (fuera de este plan)
 
 - **CI/CD:** construir solo los servicios afectados (`turbo --filter=...[origin/master]`); publicar imágenes en un registro; escaneo de imágenes (Trivy) y SBOM.
-- **Empaquetado y entrega:** Helm o Kustomize por entorno; GitOps con Argo CD o Flux; despliegues *canary* o *blue/green* con Argo Rollouts.
+- **Empaquetado y entrega:** overlays de Kustomize por entorno; GitOps con Argo CD o Flux; despliegues *canary* o *blue/green* con Argo Rollouts.
 - **Desarrollo en el clúster:** Tilt o Skaffold.
 - **Seguridad:** mTLS entre servicios con una malla (Linkerd o Istio) en lugar del secreto compartido; `NetworkPolicy` para que solo el gateway llegue a las rutas públicas; External Secrets o Sealed Secrets.
 - **Observabilidad:** OpenTelemetry Collector, Prometheus + Grafana, Loki y Jaeger/Tempo dentro del clúster.

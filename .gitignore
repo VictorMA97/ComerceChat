@@ -11,6 +11,8 @@ next-env.d.ts
 .env.local
 .env.*.local
 .data/
+# Herramientas descargadas por pnpm poc:infra (Mailpit, ElasticMQ, Jaeger, cloudflared).
+.tools/
 
 # Resultados de Playwright
 e2e/test-results/
